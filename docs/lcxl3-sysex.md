@@ -125,6 +125,7 @@ Pedalboard plugins can define an `lcxl` section in JSON (`jsons/plus.json`). On 
 |------------|---------|-------------|
 | SFZ (Caveman) | Plugin 26 | `midi_cc` with `pass_through: true` → MIDI to sfizz on **ch 2** |
 | Connie | Plugin 28 | `midi_cc` string map → `param_set` on LV2 ports (`db_16`, etc.) |
+| MDA ePiano | Plugin 31 | `midi_cc` with `lv2_preset` → `preset_load` (Default/Bright/Mellow/Autopan/Tremolo) |
 
 All LCXL CC traffic uses **`COMMON_CHANNEL` (2)** — same as SL88 program change and SFZ pass-through.
 
@@ -138,11 +139,12 @@ All LCXL CC traffic uses **`COMMON_CHANNEL` (2)** — same as SL88 program chang
 },
 "midi_cc": {
   "5": "db_16",
-  "15": {"pass_through": true, "default": 64, "label": "Bass Osc Vol"}
+  "15": {"pass_through": true, "default": 64, "label": "Bass Osc Vol"},
+  "13": {"lv2_preset": "Bright", "label": "Bright"}
 }
 ```
 
-Labels come from `midi_cc` entries (`label`, `param`, `symbol`, or string value).
+Labels come from `midi_cc` entries (`label`, `lv2_preset`, `param`, `symbol`, or string value). An `lv2_preset` entry loads that factory/user preset via mod-host when the CC value is ≥ 64 (LCXL buttons send 0/127).
 
 ## Test tools
 

@@ -350,13 +350,35 @@ class CcParamMapping:
     max_val: float = 1.0
     pass_through: bool = False
     default_midi: int = 0
+    # Resolved LV2 preset URI; when set, CC selects this preset (press / high value).
+    lv2_preset: Optional[str] = None
 
 
-def parse_midi_cc_entry(raw: Any) -> tuple[str, float, float, bool, int]:
-    """Parse a midi_cc map value (symbol string or {param, min, max} object)."""
+# CC value at/above which a momentary lv2_preset mapping fires (buttons send 0/127).
+LV2_PRESET_CC_THRESHOLD = 64
+
+
+@dataclass(frozen=True)
+class ParsedMidiCcEntry:
+    param: str
+    min_val: float = 0.0
+    max_val: float = 1.0
+    pass_through: bool = False
+    default_midi: int = 0
+    lv2_preset: Optional[str] = None  # label or URI from JSON (unresolved)
+
+
+def parse_midi_cc_entry(raw: Any) -> ParsedMidiCcEntry:
+    """Parse a midi_cc map value (symbol string or mapping object)."""
     if isinstance(raw, str):
-        return raw, 0.0, 1.0, False, 0
+        return ParsedMidiCcEntry(param=raw)
     if isinstance(raw, dict):
+        if raw.get("lv2_preset"):
+            preset_ref = str(raw["lv2_preset"]).strip()
+            if not preset_ref:
+                raise ValueError("lv2_preset must be a non-empty string")
+            label = raw.get("label") or preset_ref
+            return ParsedMidiCcEntry(param=str(label), lv2_preset=preset_ref)
         if raw.get("pass_through"):
             label = raw.get("label") or raw.get("param") or raw.get("symbol")
             if not label:
@@ -365,16 +387,22 @@ def parse_midi_cc_entry(raw: Any) -> tuple[str, float, float, bool, int]:
                 default_midi = int(raw.get("default", 0))
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"invalid default in midi_cc entry: {raw}") from exc
-            return str(label), 0.0, 127.0, True, max(0, min(127, default_midi))
+            return ParsedMidiCcEntry(
+                param=str(label),
+                min_val=0.0,
+                max_val=127.0,
+                pass_through=True,
+                default_midi=max(0, min(127, default_midi)),
+            )
         param = raw.get("param") or raw.get("symbol")
         if not param:
-            raise ValueError("midi_cc entry dict needs 'param' or 'symbol'")
+            raise ValueError("midi_cc entry dict needs 'param', 'symbol', or 'lv2_preset'")
         try:
             min_val = float(raw.get("min", 0.0))
             max_val = float(raw.get("max", 1.0))
         except (TypeError, ValueError) as exc:
             raise ValueError(f"invalid min/max in midi_cc entry: {raw}") from exc
-        return str(param), min_val, max_val, False, 0
+        return ParsedMidiCcEntry(param=str(param), min_val=min_val, max_val=max_val)
     raise ValueError(f"unsupported midi_cc entry type: {type(raw).__name__}")
 
 
@@ -388,30 +416,46 @@ def build_cc_map(plugins: dict[str, Any]) -> dict[int, CcParamMapping]:
         if not isinstance(midi_cc, dict) or not midi_cc:
             continue
         inst = int(sid)
+        plugin_uri = plugin.get("uri") if isinstance(plugin.get("uri"), str) else ""
         for cc_key, entry in midi_cc.items():
             try:
                 cc_num = int(cc_key)
-                param, min_val, max_val, pass_through, default_midi = (
-                    parse_midi_cc_entry(entry)
-                )
+                parsed = parse_midi_cc_entry(entry)
             except (TypeError, ValueError) as exc:
                 print(f"Warning: skipping midi_cc {sid}[{cc_key!r}]: {exc}")
                 continue
+            resolved_preset: Optional[str] = None
+            if parsed.lv2_preset is not None:
+                if not plugin_uri:
+                    print(
+                        f"Warning: skipping midi_cc {sid}[{cc_key!r}]: "
+                        "lv2_preset needs plugin uri"
+                    )
+                    continue
+                resolved_preset = resolve_lv2_preset_uri(plugin_uri, parsed.lv2_preset)
+                if resolved_preset is None:
+                    print(
+                        f"Warning: skipping midi_cc {sid}[{cc_key!r}]: "
+                        f"could not resolve lv2_preset {parsed.lv2_preset!r}"
+                    )
+                    continue
+            param = parsed.param
             if cc_num in cc_map:
                 prev = cc_map[cc_num]
                 print(
                     f"Warning: CC {cc_num} remapped {prev.instance}:{prev.param}"
                     f" -> {inst}:{param}"
                 )
-            if pass_through:
+            if parsed.pass_through:
                 param = cc_param_key(cc_num)
             cc_map[cc_num] = CcParamMapping(
                 inst,
                 param,
-                min_val,
-                max_val,
-                pass_through=pass_through,
-                default_midi=default_midi,
+                parsed.min_val,
+                parsed.max_val,
+                pass_through=parsed.pass_through,
+                default_midi=parsed.default_midi,
+                lv2_preset=resolved_preset,
             )
     return cc_map
 
@@ -457,16 +501,16 @@ def seed_applied_params(plugins: dict[str, Any]) -> dict[tuple[int, str], float]
             continue
         for cc_key, entry in midi_cc.items():
             try:
-                _, _, _, pass_through, default_midi = parse_midi_cc_entry(entry)
+                parsed = parse_midi_cc_entry(entry)
             except (TypeError, ValueError):
                 continue
-            if not pass_through:
+            if not parsed.pass_through:
                 continue
             try:
                 cc_num = int(cc_key)
             except (TypeError, ValueError):
                 continue
-            applied[(inst, cc_param_key(cc_num))] = float(default_midi)
+            applied[(inst, cc_param_key(cc_num))] = float(parsed.default_midi)
     return applied
 
 
@@ -501,6 +545,9 @@ def reset_pickup_for_instance(
     reset_ccs: list[int] = []
     for cc, mapping in cc_map.items():
         if mapping.instance != instance:
+            continue
+        if mapping.lv2_preset is not None:
+            # Discrete preset pads: no soft-takeover target.
             continue
         param_val = applied_params.get(
             (mapping.instance, mapping.param),
@@ -955,13 +1002,13 @@ def send_initial_sfz_cc_values(
     for cc_key, entry in midi_cc.items():
         try:
             cc_num = int(cc_key)
-            _, _, _, pass_through, default_midi = parse_midi_cc_entry(entry)
+            parsed = parse_midi_cc_entry(entry)
         except (TypeError, ValueError):
             continue
-        if not pass_through:
+        if not parsed.pass_through:
             continue
         saved = applied_params.get((instance, cc_param_key(cc_num)))
-        midi_val = int(saved) if saved is not None else default_midi
+        midi_val = int(saved) if saved is not None else parsed.default_midi
         midi_val = max(0, min(127, midi_val))
         queue_cc_forward(cc_num, midi_val)
         print(
@@ -993,7 +1040,12 @@ def configure_lcxl_for_plugin(
             except (TypeError, ValueError):
                 continue
             if isinstance(entry, dict):
-                label = entry.get("label") or entry.get("param") or entry.get("symbol")
+                label = (
+                    entry.get("label")
+                    or entry.get("lv2_preset")
+                    or entry.get("param")
+                    or entry.get("symbol")
+                )
                 if label:
                     labels[cc_num] = str(label)
             elif isinstance(entry, str):
@@ -1144,6 +1196,35 @@ def _cc_soft_takeover_allows(
     return True
 
 
+def _apply_lv2_preset_cc(
+    control: int,
+    mapping: CcParamMapping,
+    midi_val: int,
+    cc_channel: int,
+    last_lv2_preset: dict[int, str],
+) -> None:
+    """Load an LV2 preset from a high CC value (button press / fader up)."""
+    assert mapping.lv2_preset is not None
+    if midi_val < LV2_PRESET_CC_THRESHOLD:
+        return
+    if last_lv2_preset.get(mapping.instance) == mapping.lv2_preset:
+        return
+    try:
+        mod_preset_load(mapping.instance, mapping.lv2_preset)
+    except Exception as e:
+        print(
+            f"Failed CC ch{cc_channel} cc={control}"
+            f" -> preset_load {mapping.instance} {mapping.lv2_preset}: {e}"
+        )
+        return
+    last_lv2_preset[mapping.instance] = mapping.lv2_preset
+    print(
+        f"🎹  CC ch{cc_channel} cc={control}"
+        f" -> preset_load {mapping.instance} {mapping.param}"
+        f" ({mapping.lv2_preset})"
+    )
+
+
 def _apply_cc_to_plugin(
     control: int,
     mapping: CcParamMapping,
@@ -1152,7 +1233,16 @@ def _apply_cc_to_plugin(
     applied_params: dict[tuple[int, str], float],
     cc_channel: int,
     persist_state: Optional[Callable[..., None]] = None,
+    last_lv2_preset: Optional[dict[int, str]] = None,
 ) -> None:
+    if mapping.lv2_preset is not None:
+        if last_lv2_preset is None:
+            last_lv2_preset = {}
+        _apply_lv2_preset_cc(
+            control, mapping, midi_val, cc_channel, last_lv2_preset
+        )
+        return
+
     if mapping.pass_through:
         queue_cc_forward(control, midi_val)
         applied_params[(mapping.instance, mapping.param)] = float(midi_val)
@@ -1196,6 +1286,7 @@ def _process_cc_event(
     applied_params: dict[tuple[int, str], float],
     active_piano: Optional[int],
     persist_state: Optional[Callable[..., None]] = None,
+    last_lv2_preset: Optional[dict[int, str]] = None,
 ) -> None:
     if not _is_cc_channel_control_change(msg, cc_mido_channel):
         return
@@ -1211,7 +1302,7 @@ def _process_cc_event(
     last_seen_midi[msg.control] = msg.value
     state = _get_or_create_cc_pickup(cc_pickup, msg.control)
     display_channel = cc_mido_channel + 1
-    if not _cc_soft_takeover_allows(
+    if mapping.lv2_preset is None and not _cc_soft_takeover_allows(
         state, msg.control, msg.value, display_channel
     ):
         return
@@ -1225,6 +1316,7 @@ def _process_cc_event(
         applied_params,
         display_channel,
         persist_state,
+        last_lv2_preset,
     )
 
 
@@ -1237,6 +1329,7 @@ def drain_cc_events(
     persist_state: Optional[Callable[..., None]] = None,
     *,
     cc_channel: int = CC_CHANNEL,
+    last_lv2_preset: Optional[dict[int, str]] = None,
 ) -> None:
     """Apply control changes on the configured MIDI channel via mod-host."""
     if not cc_map:
@@ -1256,6 +1349,7 @@ def drain_cc_events(
             applied_params=applied_params,
             active_piano=active_piano,
             persist_state=persist_state,
+            last_lv2_preset=last_lv2_preset,
         )
 
 
@@ -1395,6 +1489,7 @@ class MidiListenerState:
     last_prog: Optional[int] = None
     last_seen_midi: dict[int, int] = field(default_factory=dict)
     last_fluida_preset_cc: dict[int, int] = field(default_factory=dict)
+    last_lv2_preset: dict[int, str] = field(default_factory=dict)
 
 
 def midi_channel_arg(value: str) -> int:
@@ -2048,6 +2143,7 @@ def _drain_aux_midi_queues(
         session.active_piano,
         persist_state_fn,
         cc_channel=session.cc_channel,
+        last_lv2_preset=listener_state.last_lv2_preset,
     )
     drain_fluida_preset_cc_events(
         cc_event_q,
@@ -2185,12 +2281,30 @@ def _process_incoming_midi_event(
     )
 
 
+def seed_last_lv2_presets(plugins: dict[str, Any]) -> dict[int, str]:
+    """Record startup lv2_preset URIs so CC pads skip redundant reloads."""
+    seeded: dict[int, str] = {}
+    for sid, plugin in plugins.items():
+        if not isinstance(plugin, dict):
+            continue
+        preset_uri = parse_lv2_preset(plugin)
+        if preset_uri is None:
+            continue
+        try:
+            seeded[int(sid)] = preset_uri
+        except (TypeError, ValueError):
+            continue
+    return seeded
+
+
 def run_midi_event_loop(
     session: RouterSession,
     cc_pickup: dict[int, CcPickupState],
     persist_state_fn: Callable[..., None],
 ) -> None:
-    listener_state = MidiListenerState()
+    listener_state = MidiListenerState(
+        last_lv2_preset=seed_last_lv2_presets(session.plugins)
+    )
     arm_cc_soft_takeover(
         session.active_piano,
         session.cc_map,
