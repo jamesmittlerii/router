@@ -168,6 +168,8 @@ Equivalent full URI form: `"lv2_preset": "http://drobilla.net/plugins/mda/preset
 
 Per-CC LV2 preset pads (e.g. Launch Control XL) use a `midi_cc` entry with `lv2_preset` (label or URI). Values ≥ 64 load that preset on the active instance — suited to LCXL fader buttons (0/127) or raising a labeled fader. Example for program 31 in `plus.json`: five pads Default / Bright / Mellow / Autopan / Tremolo on CCs 13–17 with matching `lcxl` fader + button layout.
 
+Fluida SF2 programs (e.g. Dance Organs, program 30) use a different path: **CC 80** on channel 2 selects preset 0–127. Program 30’s `lcxl` maps the first encoder to CC 80 (label `Preset`); turning it while 30 is active sends bank/program changes into Fluida.
+
 ### Config variants (`jsons/`)
 
 | File | Purpose |
@@ -265,6 +267,7 @@ Plugins with an `lcxl` section in the pedalboard JSON get a custom-mode SysEx up
 ```bash
 python test/lcxl3_setup_plugin.py 26 --listen 150   # Caveman (SFZ pass-through)
 python test/lcxl3_setup_plugin.py 28 --listen 150   # Connie (CC → LV2 params)
+python test/lcxl3_setup_plugin.py 30 --listen 150   # Dance Organs (encoder CC80 → Fluida preset)
 python test/lcxl3_setup_plugin.py 31 --listen 150   # MDA ePiano (CC → lv2_preset)
 ```
 
