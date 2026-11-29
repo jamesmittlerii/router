@@ -394,6 +394,13 @@
         "button": [13, 14, 15, 16, 17]
       }
     },
+    "32": {
+  "uri": "https://thewavewarden.com/odin2",
+  "symbol": "odin2",
+  "bypass": true,
+  "gain": 3.0,
+  "lv2_preset": "file:///usr/local/lib/lv2/Odin2_Drones.lv2/Circus_Horror_Show.ttl"
+},
     "35": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",
       "symbol": "stereotools",
@@ -589,6 +596,19 @@
       "from": "31:right_out",
       "to": "35:in_r"
     },
+    {
+       "from": "@alias:SL-CTRL",
+       "to": "32:lv2_events_in"
+    },
+    {
+      "from": "32:lv2_audio_out_1",
+      "to": "35:in_l"
+    },
+    {
+      "from": "32:lv2_audio_out_2",
+      "to": "35:in_r"
+    },
+
     {
       "from": "@alias:SL-CTRL",
       "to": "25:midi"

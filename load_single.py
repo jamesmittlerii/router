@@ -57,6 +57,7 @@ PIANO_PLUGIN_URIS = frozenset(
         "http://bristol.sourceforge.net/lv2/vox",
         "https://ho-ro.net/connie/lv2",
         "http://drobilla.net/plugins/mda/EPiano",
+         "https://thewavewarden.com/odin2"
     }
 )
 SL88_TARGET_PORT = "system:midi_playback_1"
