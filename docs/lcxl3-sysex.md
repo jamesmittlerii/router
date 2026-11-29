@@ -125,6 +125,7 @@ Pedalboard plugins can define an `lcxl` section in JSON (`jsons/plus.json`). On 
 |------------|---------|-------------|
 | SFZ (Caveman) | Plugin 26 | `midi_cc` with `pass_through: true` → MIDI to sfizz on **ch 2** |
 | Connie | Plugin 28 | `midi_cc` string map → `param_set` on LV2 ports (`db_16`, etc.) |
+| Dance Organs | Plugin 30 | LCXL encoder CC **80** → Fluida SF2 program (0–127; this bank has 0–44) |
 | MDA ePiano | Plugin 31 | `midi_cc` with `lv2_preset` → `preset_load` (Default/Bright/Mellow/Autopan/Tremolo) |
 
 All LCXL CC traffic uses **`COMMON_CHANNEL` (2)** — same as SL88 program change and SFZ pass-through.

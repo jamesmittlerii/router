@@ -1051,6 +1051,10 @@ def configure_lcxl_for_plugin(
             elif isinstance(entry, str):
                 labels[cc_num] = entry
 
+    # Fluida SF2 preset knob (CC FLUIDA_PRESET_CC) — label even without midi_cc.
+    if instance in session.fluida_presets:
+        labels.setdefault(FLUIDA_PRESET_CC, "Preset")
+
     faders, flat_encoders, buttons = resolve_lcxl_cc_lists(plugin.get("lcxl"))
 
     messages = build_custom_mode_messages(
@@ -1287,8 +1291,18 @@ def _process_cc_event(
     active_piano: Optional[int],
     persist_state: Optional[Callable[..., None]] = None,
     last_lv2_preset: Optional[dict[int, str]] = None,
+    fluida_cc_handler: Optional[Callable[[Any], bool]] = None,
 ) -> None:
     if not _is_cc_channel_control_change(msg, cc_mido_channel):
+        return
+
+    # Fluida preset CC (e.g. Dance Organs) must run before cc_map lookup:
+    # CC 80 is usually unmapped, and draining the queue would otherwise drop it.
+    if fluida_cc_handler is not None and msg.control == FLUIDA_PRESET_CC:
+        if last_seen_midi.get(msg.control) == msg.value:
+            return
+        last_seen_midi[msg.control] = msg.value
+        fluida_cc_handler(msg)
         return
 
     mapping = cc_map.get(msg.control)
@@ -1330,9 +1344,10 @@ def drain_cc_events(
     *,
     cc_channel: int = CC_CHANNEL,
     last_lv2_preset: Optional[dict[int, str]] = None,
+    fluida_cc_handler: Optional[Callable[[Any], bool]] = None,
 ) -> None:
     """Apply control changes on the configured MIDI channel via mod-host."""
-    if not cc_map:
+    if not cc_map and fluida_cc_handler is None:
         return
 
     cc_mido_channel = cc_channel - 1
@@ -1350,6 +1365,7 @@ def drain_cc_events(
             active_piano=active_piano,
             persist_state=persist_state,
             last_lv2_preset=last_lv2_preset,
+            fluida_cc_handler=fluida_cc_handler,
         )
 
 
@@ -2135,6 +2151,19 @@ def _drain_aux_midi_queues(
     listener_state: MidiListenerState,
     persist_state_fn: Callable[..., None],
 ) -> None:
+    def _fluida_from_cc_input(msg) -> bool:
+        return handle_fluida_preset_cc(
+            msg,
+            active_piano=session.active_piano,
+            fluida_presets=session.fluida_presets,
+            fluida_instance_ids=session.fluida_instance_ids,
+            last_fluida_preset_cc=listener_state.last_fluida_preset_cc,
+            send_preset=lambda inst, preset: maybe_send_fluida_preset(
+                session, inst, preset
+            ),
+            source="cc_input",
+        )
+
     drain_cc_events(
         listener_state.last_seen_midi,
         session.cc_map,
@@ -2144,16 +2173,8 @@ def _drain_aux_midi_queues(
         persist_state_fn,
         cc_channel=session.cc_channel,
         last_lv2_preset=listener_state.last_lv2_preset,
-    )
-    drain_fluida_preset_cc_events(
-        cc_event_q,
-        source="cc_input",
-        active_piano=session.active_piano,
-        fluida_presets=session.fluida_presets,
-        fluida_instance_ids=session.fluida_instance_ids,
-        last_fluida_preset_cc=listener_state.last_fluida_preset_cc,
-        send_preset=lambda inst, preset: maybe_send_fluida_preset(
-            session, inst, preset
+        fluida_cc_handler=(
+            _fluida_from_cc_input if session.fluida_presets else None
         ),
     )
 

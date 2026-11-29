@@ -368,6 +368,10 @@
       "bank": 0,
       "state": {
         "https://github.com/brummer10/Fluida.lv2#soundfont": "/usr/local/share/sf2/organs/Dance Organs.sf2"
+      },
+      "lcxl": {
+        "fader": [13],
+        "encoder": [[80]]
       }
     },
     "31": {
