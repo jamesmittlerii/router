@@ -147,8 +147,24 @@ Configs follow MOD pedalboard v2 layout (compatible enough for headless loading)
 - **`bypass`** sets initial bypass state at load time.
 - **`gain`** (optional, dB) sets shared output trim for that program selection.
 - **`state`** → mod-host `patch_set` (LV2 patch properties, e.g. SFZ file path).
+- **`lv2_preset`** (optional) → mod-host `preset_load`. Use a full preset URI or the label shown by `lv2info` (e.g. `"Bright"`, `"Mellow"` for MDA ePiano). Labels are resolved by scanning `LV2_PATH` preset TTL files. Applied after `state` and before `controls`, so `controls` can still override individual ports.
 - **`controls`** → mod-host `param_set` (plugin parameters).
+- **`preset` / `bank`** (Fluida only) → MIDI bank select + program change after the instance is live; not the same as `lv2_preset`.
 - **Connections** use shorthand port names (`16:out_left`); the loader expands these to `effect_16:out_left` for mod-host. `system:*` ports are passed through unchanged.
+
+Example — MDA ePiano factory preset by `lv2info` label:
+
+```json
+"31": {
+  "uri": "http://drobilla.net/plugins/mda/EPiano",
+  "symbol": "mda-epiano",
+  "bypass": true,
+  "gain": 10.0,
+  "lv2_preset": "Bright"
+}
+```
+
+Equivalent full URI form: `"lv2_preset": "http://drobilla.net/plugins/mda/presets#EPiano-bright"`. Labels for this plugin: Default, Bright, Mellow, Autopan, Tremolo.
 
 ### Config variants (`jsons/`)
 
