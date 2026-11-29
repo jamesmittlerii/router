@@ -374,7 +374,7 @@
       "uri": "http://drobilla.net/plugins/mda/EPiano",
       "symbol": "mda-epiano",
       "bypass": true,
-      "gain": 10.0,
+      "gain": 3.0,
       "x": 500,
       "y": 200,
       "controls": {
