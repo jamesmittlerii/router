@@ -127,6 +127,7 @@ Pedalboard plugins can define an `lcxl` section in JSON (`jsons/plus.json`). On 
 | Connie | Plugin 28 | `midi_cc` string map → `param_set` on LV2 ports (`db_16`, etc.) |
 | Dance Organs | Plugin 30 | LCXL encoder CC **80** → Fluida SF2 program (0–127; this bank has 0–44) |
 | MDA ePiano | Plugin 31 | `midi_cc` with `lv2_preset` → `preset_load` (Default/Bright/Mellow/Autopan/Tremolo) |
+| Odin 2 | Plugin 32 | `lv2_preset_scrub` + LCXL encoder CC **80** → `preset_load` across Drones bank |
 
 All LCXL CC traffic uses **`COMMON_CHANNEL` (2)** — same as SL88 program change and SFZ pass-through.
 
@@ -146,6 +147,8 @@ All LCXL CC traffic uses **`COMMON_CHANNEL` (2)** — same as SL88 program chang
 ```
 
 Labels come from `midi_cc` entries (`label`, `lv2_preset`, `param`, `symbol`, or string value). An `lv2_preset` entry loads that factory/user preset via mod-host when the CC value is ≥ 64 (LCXL buttons send 0/127).
+
+`lv2_preset_scrub` (boolean, bundle filter object, or label list) also labels CC **80** as `Preset` and maps the encoder across discovered/curated LV2 presets while that program is active.
 
 ## Test tools
 

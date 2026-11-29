@@ -284,6 +284,19 @@ class FluidaPresetConfig:
     bank_lsb: int = 0
 
 
+@dataclass(frozen=True)
+class Lv2PresetEntry:
+    label: str
+    uri: str
+
+
+@dataclass(frozen=True)
+class Lv2PresetScrubConfig:
+    """Ordered LV2 presets scrubbed by CC FLUIDA_PRESET_CC (same knob as Fluida)."""
+
+    presets: tuple[Lv2PresetEntry, ...]
+
+
 def parse_fluida_preset(p: dict[str, Any]) -> Optional[FluidaPresetConfig]:
     """Read optional preset/bank for Fluida SF2 preset selection."""
     if "preset" not in p:
@@ -307,6 +320,87 @@ def parse_fluida_preset(p: dict[str, Any]) -> Optional[FluidaPresetConfig]:
         except (TypeError, ValueError):
             print(f"[Fluida] Warning: invalid bank_lsb value {p.get('bank_lsb')!r}, using 0")
     return FluidaPresetConfig(preset=preset, bank_msb=bank_msb, bank_lsb=bank_lsb)
+
+
+def _parse_scrub_bundle_filter(raw: Any) -> Optional[tuple[str, ...]]:
+    if not isinstance(raw, dict):
+        return None
+    bundles: list[str] = []
+    if "bundle" in raw:
+        bundle = raw.get("bundle")
+        if isinstance(bundle, str) and bundle.strip():
+            bundles.append(bundle.strip())
+    if "bundles" in raw:
+        items = raw.get("bundles")
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, str) and item.strip():
+                    bundles.append(item.strip())
+    return tuple(bundles) if bundles else None
+
+
+def parse_lv2_preset_scrub(
+    p: dict[str, Any], plugin_uri: str
+) -> Optional[Lv2PresetScrubConfig]:
+    """
+    Build an LV2 preset scrub list from plugin JSON.
+
+    ``lv2_preset_scrub`` forms:
+    - ``true`` — every preset for the plugin under LV2_PATH
+    - ``[\"Label\", ...]`` — curated labels (order preserved)
+    - ``{\"bundle\": \"Odin2_Drones\"}`` / ``{\"bundles\": [...]}`` — discover,
+      filtered to TTL paths containing those substrings
+    """
+    if "lv2_preset_scrub" not in p:
+        return None
+    raw = p.get("lv2_preset_scrub")
+    if raw is False or raw is None:
+        return None
+
+    if isinstance(raw, list):
+        entries: list[Lv2PresetEntry] = []
+        seen: set[str] = set()
+        for item in raw:
+            if not isinstance(item, str) or not item.strip():
+                continue
+            uri = resolve_lv2_preset_uri(plugin_uri, item.strip())
+            if uri is None or uri in seen:
+                continue
+            seen.add(uri)
+            entries.append(Lv2PresetEntry(label=item.strip(), uri=uri))
+        if not entries:
+            print(
+                f"[LV2 scrub] Warning: no resolvable labels in lv2_preset_scrub "
+                f"for {plugin_uri}"
+            )
+            return None
+        return Lv2PresetScrubConfig(presets=tuple(entries))
+
+    bundles: Optional[tuple[str, ...]] = None
+    if isinstance(raw, dict):
+        bundles = _parse_scrub_bundle_filter(raw)
+        if bundles is None and raw:
+            print(
+                f"[LV2 scrub] Warning: lv2_preset_scrub object needs "
+                f"'bundle'/'bundles' (got keys {sorted(raw)}); discovering all"
+            )
+    elif raw is not True:
+        print(
+            f"[LV2 scrub] Warning: invalid lv2_preset_scrub {raw!r} "
+            f"for {plugin_uri}, ignoring"
+        )
+        return None
+
+    discovered = list_lv2_presets_for_plugin(plugin_uri, bundles=bundles)
+    if not discovered:
+        scope = f" (bundles={bundles})" if bundles else ""
+        print(
+            f"[LV2 scrub] Warning: no presets found for {plugin_uri}{scope}"
+        )
+        return None
+    return Lv2PresetScrubConfig(
+        presets=tuple(Lv2PresetEntry(label=label, uri=uri) for label, uri in discovered)
+    )
 
 
 def build_fluida_preset_messages(
@@ -1052,8 +1146,8 @@ def configure_lcxl_for_plugin(
             elif isinstance(entry, str):
                 labels[cc_num] = entry
 
-    # Fluida SF2 preset knob (CC FLUIDA_PRESET_CC) — label even without midi_cc.
-    if instance in session.fluida_presets:
+    # Preset scrub knob (CC FLUIDA_PRESET_CC) — Fluida SF2 or LV2 preset list.
+    if instance in session.fluida_presets or instance in session.lv2_preset_scrubs:
         labels.setdefault(FLUIDA_PRESET_CC, "Preset")
 
     faders, flat_encoders, buttons = resolve_lcxl_cc_lists(plugin.get("lcxl"))
@@ -1293,17 +1387,23 @@ def _process_cc_event(
     persist_state: Optional[Callable[..., None]] = None,
     last_lv2_preset: Optional[dict[int, str]] = None,
     fluida_cc_handler: Optional[Callable[[Any], bool]] = None,
+    lv2_scrub_handler: Optional[Callable[[Any], bool]] = None,
 ) -> None:
     if not _is_cc_channel_control_change(msg, cc_mido_channel):
         return
 
-    # Fluida preset CC (e.g. Dance Organs) must run before cc_map lookup:
+    # Preset scrub CC (Fluida SF2 or LV2 preset_load) must run before cc_map:
     # CC 80 is usually unmapped, and draining the queue would otherwise drop it.
-    if fluida_cc_handler is not None and msg.control == FLUIDA_PRESET_CC:
+    if msg.control == FLUIDA_PRESET_CC and (
+        fluida_cc_handler is not None or lv2_scrub_handler is not None
+    ):
         if last_seen_midi.get(msg.control) == msg.value:
             return
         last_seen_midi[msg.control] = msg.value
-        fluida_cc_handler(msg)
+        if fluida_cc_handler is not None and fluida_cc_handler(msg):
+            return
+        if lv2_scrub_handler is not None and lv2_scrub_handler(msg):
+            return
         return
 
     mapping = cc_map.get(msg.control)
@@ -1346,9 +1446,14 @@ def drain_cc_events(
     cc_channel: int = CC_CHANNEL,
     last_lv2_preset: Optional[dict[int, str]] = None,
     fluida_cc_handler: Optional[Callable[[Any], bool]] = None,
+    lv2_scrub_handler: Optional[Callable[[Any], bool]] = None,
 ) -> None:
     """Apply control changes on the configured MIDI channel via mod-host."""
-    if not cc_map and fluida_cc_handler is None:
+    if (
+        not cc_map
+        and fluida_cc_handler is None
+        and lv2_scrub_handler is None
+    ):
         return
 
     cc_mido_channel = cc_channel - 1
@@ -1367,6 +1472,7 @@ def drain_cc_events(
             persist_state=persist_state,
             last_lv2_preset=last_lv2_preset,
             fluida_cc_handler=fluida_cc_handler,
+            lv2_scrub_handler=lv2_scrub_handler,
         )
 
 
@@ -1398,14 +1504,11 @@ def handle_fluida_preset_cc(
 
     if active_piano is None:
         print("[Fluida CC] Ignoring: no active piano")
-        return True
+        return False
 
     if active_piano not in fluida_instance_ids:
-        print(
-            f"[Fluida CC] Ignoring: active instance {active_piano}"
-            " is not Fluida"
-        )
-        return True
+        # Let LV2 preset scrub (same CC) claim this when configured.
+        return False
 
     if active_piano not in fluida_presets:
         print(
@@ -1427,6 +1530,67 @@ def handle_fluida_preset_cc(
     print(
         f"🎹 FLUIDA PRESET CC ch{COMMON_CHANNEL} cc={FLUIDA_PRESET_CC}"
         f" -> instance {active_piano} preset={preset}"
+    )
+    return True
+
+
+def handle_lv2_preset_scrub_cc(
+    msg,
+    *,
+    active_piano: Optional[int],
+    lv2_preset_scrubs: dict[int, Lv2PresetScrubConfig],
+    last_lv2_scrub_index: dict[int, int],
+    last_lv2_preset: Optional[dict[int, str]] = None,
+    source: str = "input",
+) -> bool:
+    """Map COMMON_CHANNEL CC to an LV2 preset_load index. Returns True if handled."""
+    if msg.type != "control_change":
+        return False
+    if msg.control != FLUIDA_PRESET_CC:
+        return False
+
+    ch = msg.channel + 1
+    print(
+        f"[LV2 scrub] CC{FLUIDA_PRESET_CC} value={msg.value} on ch{ch}"
+        f" ({source})"
+    )
+
+    if msg.channel != COMMON_CHANNEL - 1:
+        print(f"[LV2 scrub] Ignoring: expected ch{COMMON_CHANNEL}")
+        return True
+
+    if active_piano is None:
+        print("[LV2 scrub] Ignoring: no active piano")
+        return False
+
+    scrub = lv2_preset_scrubs.get(active_piano)
+    if scrub is None or not scrub.presets:
+        return False
+
+    index = cc_value_to_preset_index(msg.value, len(scrub.presets))
+    if last_lv2_scrub_index.get(active_piano) == index:
+        print(
+            f"[LV2 scrub] Index {index} unchanged for instance"
+            f" {active_piano}, skipping"
+        )
+        return True
+
+    entry = scrub.presets[index]
+    try:
+        mod_preset_load(active_piano, entry.uri)
+    except Exception as e:
+        print(
+            f"[LV2 scrub] preset_load {active_piano} {entry.label!r} failed: {e}"
+        )
+        return True
+
+    last_lv2_scrub_index[active_piano] = index
+    if last_lv2_preset is not None:
+        last_lv2_preset[active_piano] = entry.uri
+    print(
+        f"🎹 LV2 PRESET SCRUB ch{COMMON_CHANNEL} cc={FLUIDA_PRESET_CC}"
+        f" -> instance {active_piano} [{index + 1}/{len(scrub.presets)}] "
+        f"{entry.label}"
     )
     return True
 
@@ -1483,6 +1647,7 @@ class RouterSession:
     program_gains: dict[int, float] = field(default_factory=dict)
     fluida_presets: dict[int, FluidaPresetConfig] = field(default_factory=dict)
     fluida_instance_ids: set[int] = field(default_factory=set)
+    lv2_preset_scrubs: dict[int, Lv2PresetScrubConfig] = field(default_factory=dict)
     output_gain_instance: Optional[int] = None
     output_gain_default: float = 0.0
     loaded_ids: list[int] = field(default_factory=list)
@@ -1506,6 +1671,7 @@ class MidiListenerState:
     last_prog: Optional[int] = None
     last_seen_midi: dict[int, int] = field(default_factory=dict)
     last_fluida_preset_cc: dict[int, int] = field(default_factory=dict)
+    last_lv2_scrub_index: dict[int, int] = field(default_factory=dict)
     last_lv2_preset: dict[int, str] = field(default_factory=dict)
 
 
@@ -1703,6 +1869,15 @@ def load_pedalboard_plugins(session: RouterSession) -> None:
             if preset_cfg is not None:
                 session.fluida_presets[inst] = preset_cfg
 
+        if isinstance(uri, str) and uri:
+            scrub_cfg = parse_lv2_preset_scrub(p, uri)
+            if scrub_cfg is not None:
+                session.lv2_preset_scrubs[inst] = scrub_cfg
+                print(
+                    f"[LV2 scrub] Instance {inst}: {len(scrub_cfg.presets)} presets "
+                    f"on CC {FLUIDA_PRESET_CC}"
+                )
+
         print(f"== add {inst} {uri}")
         try:
             mod_add(uri, inst)
@@ -1736,7 +1911,8 @@ def lv2_search_paths() -> list[Path]:
 
 
 _PRESET_BLOCK_RE = re.compile(
-    r"<([^>\s]+)>\s*"
+    # Subject may be <> (blank document URI, common in Zynthian/Odin banks).
+    r"<([^>]*)>\s*"
     r"(?:a|rdf:type)\s+[^;]*pset:Preset[^;]*;"
     r"(.*?)"
     r"(?=\n\s*<|\Z)",
@@ -1746,19 +1922,58 @@ _APPLIES_TO_RE = re.compile(r"lv2:appliesTo\s+<([^>\s]+)>")
 _LABEL_RE = re.compile(r'(?:rdfs:label|doap:name)\s+"([^"]+)"')
 
 
-def _preset_uri_from_ttl(text: str, plugin_uri: str, label: str) -> Optional[str]:
-    """Return preset URI whose label matches (case-insensitive) for plugin_uri."""
-    wanted = label.casefold()
+def _preset_subject_uri(subject: str, ttl_path: Optional[Path]) -> Optional[str]:
+    """Resolve a TTL preset subject; blank <> becomes the file:// document URI."""
+    cleaned = subject.strip()
+    if cleaned:
+        return cleaned
+    if ttl_path is None:
+        return None
+    try:
+        return ttl_path.resolve().as_uri()
+    except OSError:
+        return None
+
+
+def _iter_presets_in_ttl(
+    text: str, plugin_uri: str, ttl_path: Optional[Path] = None
+) -> list[tuple[str, str]]:
+    """Return (label, preset_uri) pairs in *text* that apply to *plugin_uri*."""
+    found: list[tuple[str, str]] = []
     for match in _PRESET_BLOCK_RE.finditer(text):
-        preset_uri = match.group(1)
+        preset_uri = _preset_subject_uri(match.group(1), ttl_path)
+        if preset_uri is None:
+            continue
         body = match.group(2)
         applies = _APPLIES_TO_RE.search(body)
         if applies is None or applies.group(1) != plugin_uri:
             continue
         label_m = _LABEL_RE.search(body)
-        if label_m is not None and label_m.group(1).casefold() == wanted:
+        if label_m is None:
+            continue
+        found.append((label_m.group(1), preset_uri))
+    return found
+
+
+def _preset_uri_from_ttl(
+    text: str,
+    plugin_uri: str,
+    label: str,
+    ttl_path: Optional[Path] = None,
+) -> Optional[str]:
+    """Return preset URI whose label matches (case-insensitive) for plugin_uri."""
+    wanted = label.casefold()
+    for preset_label, preset_uri in _iter_presets_in_ttl(text, plugin_uri, ttl_path):
+        if preset_label.casefold() == wanted:
             return preset_uri
     return None
+
+
+def _ttl_matches_bundle_filter(ttl: Path, bundles: Optional[tuple[str, ...]]) -> bool:
+    if not bundles:
+        return True
+    path_str = str(ttl)
+    return any(bundle in path_str for bundle in bundles)
 
 
 def find_lv2_preset_uri_by_label(plugin_uri: str, label: str) -> Optional[str]:
@@ -1777,10 +1992,57 @@ def find_lv2_preset_uri_by_label(plugin_uri: str, label: str) -> Optional[str]:
                 continue
             if "pset:Preset" not in text or plugin_uri not in text:
                 continue
-            found = _preset_uri_from_ttl(text, plugin_uri, label)
+            found = _preset_uri_from_ttl(text, plugin_uri, label, ttl)
             if found is not None:
                 return found
     return None
+
+
+def list_lv2_presets_for_plugin(
+    plugin_uri: str,
+    *,
+    bundles: Optional[tuple[str, ...]] = None,
+) -> list[tuple[str, str]]:
+    """
+    Discover all LV2 presets for *plugin_uri* under LV2_PATH.
+
+    Returns (label, uri) sorted by label (case-insensitive). Optional *bundles*
+    restricts matches to TTL paths containing any of the given substrings
+    (e.g. ``(\"Odin2_Drones\",)``).
+    """
+    by_uri: dict[str, str] = {}
+    for root in lv2_search_paths():
+        if not root.is_dir():
+            continue
+        try:
+            ttl_files = root.rglob("*.ttl")
+        except OSError:
+            continue
+        for ttl in ttl_files:
+            if not _ttl_matches_bundle_filter(ttl, bundles):
+                continue
+            try:
+                text = ttl.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if "pset:Preset" not in text or plugin_uri not in text:
+                continue
+            for label, uri in _iter_presets_in_ttl(text, plugin_uri, ttl):
+                by_uri.setdefault(uri, label)
+    return sorted(
+        ((label, uri) for uri, label in by_uri.items()),
+        key=lambda item: item[0].casefold(),
+    )
+
+
+def cc_value_to_preset_index(value: int, count: int) -> int:
+    """Map MIDI CC 0–127 onto a preset list index."""
+    if count <= 0:
+        return 0
+    if count == 1:
+        return 0
+    clamped = max(0, min(127, int(value)))
+    return int(round(clamped * (count - 1) / 127))
 
 
 def resolve_lv2_preset_uri(plugin_uri: str, preset_ref: Any) -> Optional[str]:
@@ -2117,6 +2379,15 @@ def setup_midi_input_listeners(session: RouterSession) -> None:
             f"Listening for Fluida preset CC {FLUIDA_PRESET_CC}"
             f" on ch{COMMON_CHANNEL} (input + cc_input ports)"
         )
+    if session.lv2_preset_scrubs:
+        scrub_bits = ", ".join(
+            f"{inst}:{len(cfg.presets)}"
+            for inst, cfg in sorted(session.lv2_preset_scrubs.items())
+        )
+        print(
+            f"Listening for LV2 preset scrub CC {FLUIDA_PRESET_CC}"
+            f" on ch{COMMON_CHANNEL} (instances {scrub_bits})"
+        )
 
     print("Listening for MIDI events... (Ctrl+C to stop)")
     print(
@@ -2165,6 +2436,16 @@ def _drain_aux_midi_queues(
             source="cc_input",
         )
 
+    def _lv2_scrub_from_cc_input(msg) -> bool:
+        return handle_lv2_preset_scrub_cc(
+            msg,
+            active_piano=session.active_piano,
+            lv2_preset_scrubs=session.lv2_preset_scrubs,
+            last_lv2_scrub_index=listener_state.last_lv2_scrub_index,
+            last_lv2_preset=listener_state.last_lv2_preset,
+            source="cc_input",
+        )
+
     drain_cc_events(
         listener_state.last_seen_midi,
         session.cc_map,
@@ -2176,6 +2457,9 @@ def _drain_aux_midi_queues(
         last_lv2_preset=listener_state.last_lv2_preset,
         fluida_cc_handler=(
             _fluida_from_cc_input if session.fluida_presets else None
+        ),
+        lv2_scrub_handler=(
+            _lv2_scrub_from_cc_input if session.lv2_preset_scrubs else None
         ),
     )
 
@@ -2298,6 +2582,16 @@ def _process_incoming_midi_event(
     ):
         return False
 
+    if handle_lv2_preset_scrub_cc(
+        msg,
+        active_piano=session.active_piano,
+        lv2_preset_scrubs=session.lv2_preset_scrubs,
+        last_lv2_scrub_index=listener_state.last_lv2_scrub_index,
+        last_lv2_preset=listener_state.last_lv2_preset,
+        source="input",
+    ):
+        return False
+
     return _handle_program_change_message(
         msg, session, cc_pickup, listener_state, persist_state_fn
     )
@@ -2319,13 +2613,39 @@ def seed_last_lv2_presets(plugins: dict[str, Any]) -> dict[int, str]:
     return seeded
 
 
+def seed_last_lv2_scrub_indexes(
+    plugins: dict[str, Any],
+    lv2_preset_scrubs: dict[int, Lv2PresetScrubConfig],
+    last_lv2_preset: dict[int, str],
+) -> dict[int, int]:
+    """Align scrub index with the startup lv2_preset URI when possible."""
+    seeded: dict[int, int] = {}
+    for inst, scrub in lv2_preset_scrubs.items():
+        uri = last_lv2_preset.get(inst)
+        if uri is None:
+            plugin = plugins.get(str(inst))
+            if isinstance(plugin, dict):
+                uri = parse_lv2_preset(plugin)
+        if uri is None:
+            continue
+        for index, entry in enumerate(scrub.presets):
+            if entry.uri == uri:
+                seeded[inst] = index
+                break
+    return seeded
+
+
 def run_midi_event_loop(
     session: RouterSession,
     cc_pickup: dict[int, CcPickupState],
     persist_state_fn: Callable[..., None],
 ) -> None:
+    last_lv2_preset = seed_last_lv2_presets(session.plugins)
     listener_state = MidiListenerState(
-        last_lv2_preset=seed_last_lv2_presets(session.plugins)
+        last_lv2_preset=last_lv2_preset,
+        last_lv2_scrub_index=seed_last_lv2_scrub_indexes(
+            session.plugins, session.lv2_preset_scrubs, last_lv2_preset
+        ),
     )
     arm_cc_soft_takeover(
         session.active_piano,

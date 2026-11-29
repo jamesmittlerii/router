@@ -170,6 +170,14 @@ Per-CC LV2 preset pads (e.g. Launch Control XL) use a `midi_cc` entry with `lv2_
 
 Fluida SF2 programs (e.g. Dance Organs, program 30) use a different path: **CC 80** on channel 2 selects preset 0–127. Program 30’s `lcxl` maps the first encoder to CC 80 (label `Preset`); turning it while 30 is active sends bank/program changes into Fluida.
 
+LV2 plugins with many factory presets (e.g. Odin 2, program 32) can scrub the same way via **`lv2_preset_scrub`** + LCXL encoder CC **80**. Forms:
+
+- `true` — discover every preset for the plugin under `LV2_PATH`
+- `{"bundle": "Odin2_Drones"}` / `{"bundles": [...]}` — discover, filtered to TTL paths containing those substrings
+- `["Label A", "Label B"]` — curated ordered list (labels or full URIs)
+
+CC 0–127 maps across the list (scaled). Blank-document TTL presets (`<>` subjects, common for Odin/Zynthian banks) resolve to `file://` URIs automatically.
+
 ### Config variants (`jsons/`)
 
 | File | Purpose |
@@ -269,6 +277,7 @@ python test/lcxl3_setup_plugin.py 26 --listen 150   # Caveman (SFZ pass-through)
 python test/lcxl3_setup_plugin.py 28 --listen 150   # Connie (CC → LV2 params)
 python test/lcxl3_setup_plugin.py 30 --listen 150   # Dance Organs (encoder CC80 → Fluida preset)
 python test/lcxl3_setup_plugin.py 31 --listen 150   # MDA ePiano (CC → lv2_preset)
+python test/lcxl3_setup_plugin.py 32 --listen 150   # Odin 2 (encoder CC80 → LV2 preset scrub)
 ```
 
 ### `test/` — development utilities
