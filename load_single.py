@@ -55,6 +55,7 @@ PIANO_PLUGIN_URIS = frozenset(
         "http://studionumbersix.com/foo/lv2/yc20",
         "http://bristol.sourceforge.net/lv2/vox",
         "https://ho-ro.net/connie/lv2",
+        "http://drobilla.net/plugins/mda/EPiano",
     }
 )
 SL88_TARGET_PORT = "system:midi_playback_1"
@@ -1565,7 +1566,11 @@ def find_output_gain_config(plugins: dict[str, Any]) -> tuple[Optional[int], flo
 def load_pedalboard_plugins(session: RouterSession) -> None:
     for sid in sorted(session.plugins.keys(), key=lambda x: int(x)):
         p = session.plugins[sid]
-        uri = p["uri"]
+        raw_uri = p.get("uri", "")
+        uri = raw_uri.strip() if isinstance(raw_uri, str) else raw_uri
+        if isinstance(raw_uri, str) and uri != raw_uri:
+            p["uri"] = uri
+            print(f"Warning: trimmed whitespace from plugin {sid} uri")
         inst = int(sid)
         if uri in PIANO_PLUGIN_URIS:
             session.piano_ids.append(inst)

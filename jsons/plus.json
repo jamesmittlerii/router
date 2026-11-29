@@ -370,8 +370,8 @@
         "https://github.com/brummer10/Fluida.lv2#soundfont": "/usr/local/share/sf2/organs/Dance Organs.sf2"
       }
     },
-     "31": {
-      "uri": " http://drobilla.net/plugins/mda/EPiano",
+    "31": {
+      "uri": "http://drobilla.net/plugins/mda/EPiano",
       "symbol": "mda-epiano",
       "bypass": true,
       "gain": 10.0,
@@ -386,7 +386,7 @@
         "lfo_rate": 0.65,
         "vel_sense": 0.25,
         "stereo_width": 0.5,
-        "polyphony": 1.0,
+        "polyphonic": 1.0,
         "fine_tuning": 0.5,
         "random_tuning": 0.15,
         "overdrive": 0.0
@@ -573,6 +573,18 @@
     },
     {
       "from": "30:out1",
+      "to": "35:in_r"
+    },
+    {
+      "from": "@alias:SL-CTRL",
+      "to": "31:event_in"
+    },
+    {
+      "from": "31:left_out",
+      "to": "35:in_l"
+    },
+    {
+      "from": "31:right_out",
       "to": "35:in_r"
     },
     {
