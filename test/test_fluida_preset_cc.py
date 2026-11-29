@@ -69,6 +69,36 @@ class FluidaPresetCcTests(unittest.TestCase):
         self.assertEqual(seen, [7])
         self.assertEqual(last_seen[FLUIDA_PRESET_CC], 7)
 
+    def test_falls_through_to_lv2_scrub_when_not_fluida(self) -> None:
+        scrub_seen: list[int] = []
+
+        def fluida_handler(msg) -> bool:
+            return handle_fluida_preset_cc(
+                msg,
+                active_piano=32,
+                fluida_presets={30: FluidaPresetConfig(preset=0)},
+                fluida_instance_ids={30},
+                last_fluida_preset_cc={},
+                send_preset=lambda *_: None,
+            )
+
+        def scrub_handler(msg) -> bool:
+            scrub_seen.append(msg.value)
+            return True
+
+        _process_cc_event(
+            _cc_msg(FLUIDA_PRESET_CC, 11),
+            cc_mido_channel=COMMON_CHANNEL - 1,
+            cc_map={},
+            last_seen_midi={},
+            cc_pickup={},
+            applied_params={},
+            active_piano=32,
+            fluida_cc_handler=fluida_handler,
+            lv2_scrub_handler=scrub_handler,
+        )
+        self.assertEqual(scrub_seen, [11])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,20 @@ SAMPLE_TTL = """@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
 	] .
 """
 
+BLANK_TTL = """@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix pset: <http://lv2plug.in/ns/ext/presets#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<>
+	a pset:Preset ;
+	lv2:appliesTo <http://drobilla.net/plugins/mda/EPiano> ;
+	rdfs:label "Blank Doc" ;
+	lv2:port [
+		lv2:symbol "hardness" ;
+		pset:value 0.5
+	] .
+"""
+
 
 class Lv2PresetResolveTests(unittest.TestCase):
     def test_parse_ttl_label(self) -> None:
@@ -52,6 +66,13 @@ class Lv2PresetResolveTests(unittest.TestCase):
         self.assertEqual(
             uri, "http://drobilla.net/plugins/mda/presets#EPiano-bright"
         )
+
+    def test_blank_document_subject_uses_file_uri(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ttl = Path(tmp) / "Blank_Doc.ttl"
+            ttl.write_text(BLANK_TTL, encoding="utf-8")
+            uri = _preset_uri_from_ttl(BLANK_TTL, PLUGIN, "Blank Doc", ttl)
+            self.assertEqual(uri, ttl.resolve().as_uri())
 
     def test_resolve_full_uri_passthrough(self) -> None:
         full = "http://drobilla.net/plugins/mda/presets#EPiano-tremolo"

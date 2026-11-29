@@ -395,12 +395,16 @@
       }
     },
     "32": {
-  "uri": "https://thewavewarden.com/odin2",
-  "symbol": "odin2",
-  "bypass": true,
-  "gain": 3.0,
-  "lv2_preset": "file:///usr/local/lib/lv2/Odin2_Drones.lv2/Circus_Horror_Show.ttl"
-},
+      "uri": "https://thewavewarden.com/odin2",
+      "symbol": "odin2",
+      "bypass": true,
+      "gain": 3.0,
+      "lv2_preset": "file:///usr/local/lib/lv2/Odin2_Drones.lv2/Circus_Horror_Show.ttl",
+      "lv2_preset_scrub": {"bundle": "Odin2_Drones"},
+      "lcxl": {
+        "encoder": [[80]]
+      }
+    },
     "35": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",
       "symbol": "stereotools",
