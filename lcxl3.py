@@ -306,7 +306,8 @@ def resolve_lcxl_cc_lists(
     Resolve fader/encoder/button CC lists for upload.
 
     Missing ``lcxl`` section -> full factory defaults. Partial sections (e.g.
-    faders only) fill unspecified control groups from the same defaults.
+    faders only, or encoders only) fill unspecified control groups from the
+    same defaults.
     """
     layout = parse_lcxl_layout(raw)
     if layout is None:
@@ -322,30 +323,46 @@ def resolve_lcxl_cc_lists(
 
 
 def parse_lcxl_layout(raw: object) -> dict[str, list[int | None]] | None:
-    """Parse plugin lcxl section into fader/encoder/button CC lists."""
+    """Parse plugin lcxl section into fader/encoder/button CC lists.
+
+    Any of ``fader`` / ``encoder`` / ``button`` may be present. Encoder-only
+    (or button-only) layouts are valid — unspecified groups are filled from
+    factory defaults by ``resolve_lcxl_cc_lists``.
+    """
     if not isinstance(raw, dict):
         return None
 
-    faders_raw = raw.get("fader") or raw.get("faders")
-    if not isinstance(faders_raw, list):
+    faders_raw = raw.get("fader") if "fader" in raw else raw.get("faders")
+    enc_raw = raw.get("encoder") if "encoder" in raw else raw.get("encoders")
+    buttons_raw = raw.get("button") if "button" in raw else raw.get("buttons")
+
+    has_faders = isinstance(faders_raw, list)
+    has_encoders = isinstance(enc_raw, list)
+    has_buttons = isinstance(buttons_raw, list)
+    if not (has_faders or has_encoders or has_buttons):
         return None
 
-    enc_raw = raw.get("encoder") or raw.get("encoders") or []
     encoders: list[list[int]] = []
-    if isinstance(enc_raw, list):
+    if has_encoders:
+        assert isinstance(enc_raw, list)
         for row in enc_raw:
             if not isinstance(row, list):
                 return None
             encoders.append([int(c) for c in row])
 
-    buttons_raw = raw.get("button") or raw.get("buttons") or []
     buttons: list[int | None] = []
-    if isinstance(buttons_raw, list):
+    if has_buttons:
+        assert isinstance(buttons_raw, list)
         for entry in buttons_raw:
             buttons.append(None if entry is None else int(entry))
 
+    faders: list[int] = []
+    if has_faders:
+        assert isinstance(faders_raw, list)
+        faders = [int(c) for c in faders_raw]
+
     return {
-        "faders": [int(c) for c in faders_raw],
+        "faders": faders,
         "encoders": encoders,
         "buttons": buttons,
     }
