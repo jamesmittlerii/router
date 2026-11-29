@@ -20,6 +20,7 @@ Compatibility notes:
 
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -237,6 +238,12 @@ def mod_patch_set(instance_id: int, key: str, value: str) -> None:
     # patch_set expects quoted key and quoted value
     resp = send_cmd(f'patch_set {instance_id} "{key}" "{value}"')
     expect_zero(resp, f"patch_set {instance_id} {key}")
+
+
+def mod_preset_load(instance_id: int, preset_uri: str) -> None:
+    """Load an LV2 preset via mod-host preset_load."""
+    resp = send_cmd(f'preset_load {instance_id} "{preset_uri}"')
+    expect_zero(resp, f"preset_load {instance_id} {preset_uri}")
 
 
 def mod_connect(src: str, dst: str) -> None:
@@ -1601,6 +1608,121 @@ def _apply_plugin_patch_state(inst: int, state: dict[str, Any]) -> None:
             print(f"Failed patch_set {inst} {key}: {e}")
 
 
+def _looks_like_uri(value: str) -> bool:
+    return "://" in value or value.startswith("file:") or value.startswith("urn:")
+
+
+def lv2_search_paths() -> list[Path]:
+    """Directories that may contain LV2 bundles (same defaults as most hosts)."""
+    raw = os.environ.get("LV2_PATH", "").strip()
+    parts = [p for p in raw.split(os.pathsep) if p] if raw else [
+        "/usr/lib/lv2",
+        "/usr/local/lib/lv2",
+        str(Path.home() / ".lv2"),
+    ]
+    return [Path(p).expanduser() for p in parts]
+
+
+_PRESET_BLOCK_RE = re.compile(
+    r"<([^>\s]+)>\s*"
+    r"(?:a|rdf:type)\s+[^;]*pset:Preset[^;]*;"
+    r"(.*?)"
+    r"(?=\n\s*<|\Z)",
+    re.DOTALL,
+)
+_APPLIES_TO_RE = re.compile(r"lv2:appliesTo\s+<([^>\s]+)>")
+_LABEL_RE = re.compile(r'(?:rdfs:label|doap:name)\s+"([^"]+)"')
+
+
+def _preset_uri_from_ttl(text: str, plugin_uri: str, label: str) -> Optional[str]:
+    """Return preset URI whose label matches (case-insensitive) for plugin_uri."""
+    wanted = label.casefold()
+    for match in _PRESET_BLOCK_RE.finditer(text):
+        preset_uri = match.group(1)
+        body = match.group(2)
+        applies = _APPLIES_TO_RE.search(body)
+        if applies is None or applies.group(1) != plugin_uri:
+            continue
+        label_m = _LABEL_RE.search(body)
+        if label_m is not None and label_m.group(1).casefold() == wanted:
+            return preset_uri
+    return None
+
+
+def find_lv2_preset_uri_by_label(plugin_uri: str, label: str) -> Optional[str]:
+    """Scan LV2_PATH bundles for a pset:Preset with matching rdfs:label."""
+    for root in lv2_search_paths():
+        if not root.is_dir():
+            continue
+        try:
+            ttl_files = root.rglob("*.ttl")
+        except OSError:
+            continue
+        for ttl in ttl_files:
+            try:
+                text = ttl.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if "pset:Preset" not in text or plugin_uri not in text:
+                continue
+            found = _preset_uri_from_ttl(text, plugin_uri, label)
+            if found is not None:
+                return found
+    return None
+
+
+def resolve_lv2_preset_uri(plugin_uri: str, preset_ref: Any) -> Optional[str]:
+    """
+    Resolve a pedalboard lv2_preset value to a full preset URI.
+
+    Accepts a full URI or a preset label as shown by `lv2info` (e.g. \"Bright\").
+    """
+    if preset_ref is None:
+        return None
+    if not isinstance(preset_ref, str):
+        print(
+            f"[LV2 preset] Warning: lv2_preset must be a string "
+            f"(got {type(preset_ref).__name__}), ignoring"
+        )
+        return None
+    ref = preset_ref.strip()
+    if not ref:
+        return None
+    if _looks_like_uri(ref):
+        return ref
+    found = find_lv2_preset_uri_by_label(plugin_uri, ref)
+    if found is None:
+        print(
+            f"[LV2 preset] Could not resolve label {ref!r} for {plugin_uri}; "
+            "use a full preset URI from the plugin's presets.ttl / lv2info"
+        )
+        return None
+    return found
+
+
+def parse_lv2_preset(p: dict[str, Any]) -> Optional[str]:
+    """Read optional top-level lv2_preset (URI or label) from a plugin entry."""
+    if "lv2_preset" not in p:
+        return None
+    uri = p.get("uri", "")
+    plugin_uri = uri.strip() if isinstance(uri, str) else ""
+    if not plugin_uri:
+        print("[LV2 preset] Warning: lv2_preset set but plugin uri missing")
+        return None
+    return resolve_lv2_preset_uri(plugin_uri, p.get("lv2_preset"))
+
+
+def _apply_plugin_lv2_preset(inst: int, plugin: dict[str, Any]) -> None:
+    preset_uri = parse_lv2_preset(plugin)
+    if preset_uri is None:
+        return
+    print(f"== preset_load {inst} {preset_uri}")
+    try:
+        mod_preset_load(inst, preset_uri)
+    except Exception as e:
+        print(f"Failed preset_load {inst} {preset_uri}: {e}")
+
+
 def _apply_plugin_controls(
     inst: int,
     controls: dict[str, Any],
@@ -1654,6 +1776,9 @@ def apply_pedalboard_state(session: RouterSession) -> None:
 
         state = p.get("state", {}) or {}
         _apply_plugin_patch_state(inst, state)
+
+        # LV2 factory/user presets first; optional controls can override after.
+        _apply_plugin_lv2_preset(inst, p)
 
         controls = p.get("controls", {}) or {}
         _apply_plugin_controls(inst, controls, session.applied_params)

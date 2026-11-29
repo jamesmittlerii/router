@@ -377,20 +377,7 @@
       "gain": 10.0,
       "x": 500,
       "y": 200,
-      "controls": {
-        "env_decay": 0.5,
-        "env_release": 0.5,
-        "hardness": 0.5,
-        "treble_boost": 0.5,
-        "modulation": 0.5,
-        "lfo_rate": 0.65,
-        "vel_sense": 0.25,
-        "stereo_width": 0.5,
-        "polyphonic": 1.0,
-        "fine_tuning": 0.5,
-        "random_tuning": 0.15,
-        "overdrive": 0.0
-      }
+      "lv2_preset": "Bright"
     },
     "35": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",
