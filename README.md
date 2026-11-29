@@ -10,7 +10,7 @@ The main use case: preload many **sfizz** (SFZ) instruments plus a shared LV2 ef
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  MIDI in (@alias:SL-CTRL)                                                │
 │       │                                                                 │
-│       ├──► sfizz / Fluida instances 10–22  (one active, rest bypassed) │
+│       ├──► instruments 10–31  (one active, rest bypassed)              │
 │       │         │                                                       │
 │       │         └──► shared stereo FX bus ──► system:playback           │
 │       │                                                                 │
@@ -30,7 +30,7 @@ The main use case: preload many **sfizz** (SFZ) instruments plus a shared LV2 ef
 
 `plus.json` is the full production pedalboard: many parallel instruments feeding one shared effects bus.
 
-### Instruments (instance IDs 10–22)
+### Instruments (instance IDs 10–31)
 
 All instances receive MIDI from `@alias:SL-CTRL` (SL88 control port). Audio outputs are summed into the shared bus. Only one instrument is un-bypassed at a time (default: **16 = Rhodes**).
 
@@ -43,21 +43,30 @@ All instances receive MIDI from `@alias:SL-CTRL` (SL88 control port). Audio outp
 | 14 | sfizz-wurlitzer | Wurlitzer |
 | 15 | sfizz-ep200 | Wurlitzer EP200 |
 | 16 | sfizz-rhodes | jRhodes3d (default active) |
-| 17 | sf2-electricv-le | Electric V LE (SFZ) |
+| 17 | sfz-electricv-le | Electric V LE (SFZ) |
 | 18 | sfizz-clav | Clavinet |
 | 19 | sfizz-ivy-ambient | Ivy Piano in 162 — Ambient |
 | 20 | sfizz-ivy-close | Ivy Piano in 162 — Close |
 | 21 | sfizz-spanish-guitar | Spanish Classical Guitar |
 | 22 | sfizz-button-accordion | Button Accordion |
+| 23 | sf2-westcoast-guitar | West Coast Guitar (Fluida) |
+| 24 | sfizz-mdm-guitar | MDM Guitar |
+| 25 | foo-yc20 | YC20 organ |
+| 26 | sfizz-caveman | Caveman Cosmonaut |
+| 27 | bristol-vox | Bristol Vox |
+| 28 | horo-connie | Connie organ |
+| 29 | sfizz-lutheal | Lutheal cimbalom |
+| 30 | sf2-dance-organs | Dance Organs (Fluida) |
+| 31 | mda-epiano | MDA ePiano |
 
-Sampler plugins are mostly **sfizz** (`http://sfztools.github.io/sfizz`). SFZ file paths are set per instance via `state` (`sfzfile` patch key). `default.json` also includes a **Fluida** SF2 instance (ID 17) as an alternative clavinet source.
+Sampler plugins are mostly **sfizz** (`http://sfztools.github.io/sfizz`). SFZ file paths are set per instance via `state` (`sfzfile` patch key). Fluida, organ/synth LV2s, and MDA ePiano are also switchable once their URIs are listed in `PIANO_PLUGIN_URIS` in `load_single.py`.
 
 ### Shared FX chain (instance IDs 35–44)
 
 All instrument stereo outputs connect into **Calf StereoTools** (35), then through a stereo effects chain:
 
 ```
-Instruments (10–22)
+Instruments (10–31)
         │
         ▼
   StereoTools (35)          mode 5, always on — summing / stereo utility
@@ -98,8 +107,9 @@ Program Change value **equals the mod-host instance ID**:
 - PC **10** → K18 Upright
 - PC **16** → Rhodes (matches SL88 patch P017 if 0-based PC)
 - PC **22** → Button Accordion
+- PC **31** → MDA ePiano
 
-Only instances registered as sampler plugins (sfizz and Fluida URIs) participate in switching. Program changes for unknown IDs are ignored.
+Only instances whose plugin URI is listed in `PIANO_PLUGIN_URIS` participate in switching. Program changes for unknown IDs are ignored.
 If a selected plugin has a top-level `gain` value, that dB value is sent to the `Gain` parameter of the pedalboard's `Gain2x2` plugin, discovered by URI.
 
 **Special:** PC **50** (`KILL_PC` in `load_single.py`) triggers `systemctl poweroff` — a foot-switch or panic patch can shut the machine down.
