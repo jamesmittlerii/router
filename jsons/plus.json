@@ -377,7 +377,18 @@
       "gain": 10.0,
       "x": 500,
       "y": 200,
-      "lv2_preset": "Bright"
+      "lv2_preset": "Bright",
+      "midi_cc": {
+        "13": {"lv2_preset": "Default", "label": "Default"},
+        "14": {"lv2_preset": "Bright", "label": "Bright"},
+        "15": {"lv2_preset": "Mellow", "label": "Mellow"},
+        "16": {"lv2_preset": "Autopan", "label": "Autopan"},
+        "17": {"lv2_preset": "Tremolo", "label": "Tremolo"}
+      },
+      "lcxl": {
+        "fader": [13, 14, 15, 16, 17],
+        "button": [13, 14, 15, 16, 17]
+      }
     },
     "35": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",

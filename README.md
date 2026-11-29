@@ -166,6 +166,8 @@ Example — MDA ePiano factory preset by `lv2info` label:
 
 Equivalent full URI form: `"lv2_preset": "http://drobilla.net/plugins/mda/presets#EPiano-bright"`. Labels for this plugin: Default, Bright, Mellow, Autopan, Tremolo.
 
+Per-CC LV2 preset pads (e.g. Launch Control XL) use a `midi_cc` entry with `lv2_preset` (label or URI). Values ≥ 64 load that preset on the active instance — suited to LCXL fader buttons (0/127) or raising a labeled fader. Example for program 31 in `plus.json`: five pads Default / Bright / Mellow / Autopan / Tremolo on CCs 13–17 with matching `lcxl` fader + button layout.
+
 ### Config variants (`jsons/`)
 
 | File | Purpose |
@@ -263,6 +265,7 @@ Plugins with an `lcxl` section in the pedalboard JSON get a custom-mode SysEx up
 ```bash
 python test/lcxl3_setup_plugin.py 26 --listen 150   # Caveman (SFZ pass-through)
 python test/lcxl3_setup_plugin.py 28 --listen 150   # Connie (CC → LV2 params)
+python test/lcxl3_setup_plugin.py 31 --listen 150   # MDA ePiano (CC → lv2_preset)
 ```
 
 ### `test/` — development utilities
