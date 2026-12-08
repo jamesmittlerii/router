@@ -405,6 +405,16 @@
         "encoder": [[80]]
       }
     },
+
+      "33": {
+      "uri": "https://www.modartt.com/lv2/Pianoteq9",
+      "symbol": "PTEQ-mkii",
+      "bypass": true,
+      "gain": 3.0,
+      "lv2_preset": "file:///home/pi/.lv2/Pianoteq 9-factory-presets-Electric.lv2/MKII_Basic_Stereo.ttl"
+    },
+
+
     "35": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",
       "symbol": "stereotools",
@@ -612,6 +622,19 @@
       "from": "32:lv2_audio_out_2",
       "to": "35:in_r"
     },
+      { 
+       "from": "@alias:SL-CTRL",
+       "to": "33:in"
+    },
+    {
+      "from": "33:audio_out_1",
+      "to": "35:in_l"
+    },
+    { 
+      "from": "33:audio_out_2",
+      "to": "35:in_r"
+    },
+
 
     {
       "from": "@alias:SL-CTRL",
