@@ -9,7 +9,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-k18",
       "bypass": true,
-      "gain": 18.0,
+      "gain": 10.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -406,16 +406,43 @@
       }
     },
 
-      "33": {
+       "33": {
       "uri": "https://www.modartt.com/lv2/Pianoteq9",
       "symbol": "PTEQ-mkii",
       "bypass": true,
       "gain": 3.0,
-      "lv2_preset": "file:///home/pi/.lv2/Pianoteq 9-factory-presets-Electric.lv2/MKII_Basic_Stereo.ttl"
+      "lv2_preset": "file:///home/pi/.lv2/Pianoteq_9_MKIISpark.lv2/MKIISpark.ttl"
+    },
+       "34": {
+      "uri": "https://www.modartt.com/lv2/Pianoteq9",
+      "symbol": "PTEQ-steinwayB",
+      "bypass": true,
+      "gain": 3.0,
+      "lv2_preset": "file:///home/pi/.lv2/Pianoteq_9_BBase.lv2/BBase.ttl"
+    },
+       "35": {
+      "uri": "https://www.modartt.com/lv2/Pianoteq9",
+      "symbol": "PTEQ-MKIIBowed",
+      "bypass": true,
+      "gain": 3.0,
+      "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/MKII_Bowed.lv2/MKII_Bowed.ttl"
+    },
+       "37": {
+      "uri": "https://www.modartt.com/lv2/Pianoteq9",
+      "symbol": "PTEQ-W2Bowed",
+      "bypass": true,
+      "gain": 3.0,
+        "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/W2_Bowed.lv2/W2_Bowed.ttl"
+    },
+       "36": {
+      "uri": "https://www.modartt.com/lv2/Pianoteq9",
+      "symbol": "PTEQ-steinwayBSombre",
+      "bypass": true,
+      "gain": 3.0,
+      "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/Steinway_B_Sombre.lv2/Steinway_B_Sombre.ttl"
     },
 
-
-    "35": {
+    "135": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",
       "symbol": "stereotools",
       "bypass": false,
@@ -425,62 +452,62 @@
         "mode": 5.0
       }
     },
-    "50": {
+    "150": {
       "uri": "http://guitarix.sourceforge.net/plugins/gx_switchless_wah#wah",
       "symbol": "wah-left",
       "bypass": true,
       "x": 350,
       "y": 200
     },
-    "51": {
+    "151": {
       "uri": "http://guitarix.sourceforge.net/plugins/gx_switchless_wah#wah",
       "symbol": "wah-right",
       "bypass": true,
       "x": 350,
       "y": 200
     },
-    "37": {
+    "137": {
       "uri": "http://calf.sourceforge.net/plugins/Saturator",
       "symbol": "saturator",
       "bypass": true,
       "x": 350,
       "y": 200
     },
-    "38": {
+    "138": {
       "uri": "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_stereo",
       "symbol": "eq",
       "bypass": true,
       "x": 350,
       "y": 200
     },
-    "39": {
+    "139": {
       "uri": "http://calf.sourceforge.net/plugins/Compressor",
       "symbol": "compressor",
       "bypass": true,
       "x": 350,
       "y": 200
     },
-    "40": {
+    "140": {
       "uri": "http://calf.sourceforge.net/plugins/Pulsator",
       "symbol": "pulsator",
       "bypass": true,
       "x": 350,
       "y": 200
     },
-    "41": {
+    "141": {
       "uri": "http://calf.sourceforge.net/plugins/MultiChorus",
       "symbol": "chorus",
       "x": 350,
       "y": 200
     },
-    "42": {
+    "142": {
       "uri": "http://calf.sourceforge.net/plugins/Reverb",
       "symbol": "reverb",
       "bypass": true,
       "x": 600,
       "y": 200
     },
-    "43": {
+    "143": {
       "uri": "http://moddevices.com/plugins/mod-devel/Gain2x2",
       "symbol": "gain",
       "x": 850,
@@ -489,7 +516,7 @@
         "Gain": 6.0
       }
     },
-    "44": {
+    "144": {
       "uri": "http://lsp-plug.in/plugins/lv2/limiter_stereo",
       "symbol": "limiter",
       "bypass": true,
@@ -576,15 +603,15 @@
     },
     {
       "from": "31:left_out",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "31:right_out",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "23:out1",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "@alias:SL-CTRL",
@@ -592,11 +619,11 @@
     },
     {
       "from": "30:out",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "30:out1",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "@alias:SL-CTRL",
@@ -604,11 +631,11 @@
     },
     {
       "from": "31:left_out",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "31:right_out",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
        "from": "@alias:SL-CTRL",
@@ -616,11 +643,11 @@
     },
     {
       "from": "32:lv2_audio_out_1",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "32:lv2_audio_out_2",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
       { 
        "from": "@alias:SL-CTRL",
@@ -628,13 +655,60 @@
     },
     {
       "from": "33:audio_out_1",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     { 
       "from": "33:audio_out_2",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
-
+      { 
+       "from": "@alias:SL-CTRL",
+       "to": "34:in"
+    },
+    {
+      "from": "34:audio_out_1",
+      "to": "135:in_l"
+    },
+    { 
+      "from": "34:audio_out_2",
+      "to": "135:in_r"
+    },
+         { 
+       "from": "@alias:SL-CTRL",
+       "to": "35:in"
+    },
+    { 
+      "from": "35:audio_out_1",
+      "to": "135:in_l"
+    },
+    { 
+      "from": "35:audio_out_2",
+      "to": "135:in_r"
+    },
+     { 
+       "from": "@alias:SL-CTRL",
+       "to": "36:in"
+    },
+    { 
+      "from": "36:audio_out_1",
+      "to": "135:in_l"
+    },
+    { 
+      "from": "36:audio_out_2",
+      "to": "135:in_r"
+    },
+     { 
+       "from": "@alias:SL-CTRL",
+       "to": "37:in"
+    },
+    { 
+      "from": "37:audio_out_1",
+      "to": "135:in_l"
+    },
+    { 
+      "from": "37:audio_out_2",
+      "to": "135:in_r"
+    },
 
     {
       "from": "@alias:SL-CTRL",
@@ -642,234 +716,234 @@
     },
     {
       "from": "25:output_L",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "25:output_R",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "10:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "10:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "11:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "11:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "12:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "12:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "13:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "13:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "14:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "14:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "15:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "15:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "16:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "16:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "17:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "17:out_left",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "18:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "18:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "19:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "19:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "20:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "20:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "21:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "21:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "22:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "22:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "24:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "24:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "26:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "26:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "27:audio_l",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "27:audio_r",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "28:output_L",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "28:output_R",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
       "from": "29:out_left",
-      "to": "35:in_l"
+      "to": "135:in_l"
     },
     {
       "from": "29:out_right",
-      "to": "35:in_r"
+      "to": "135:in_r"
     },
     {
-      "from": "35:out_l",
-      "to": "50:in"
+      "from": "135:out_l",
+      "to": "150:in"
     },
     {
-      "from": "50:out",
-      "to": "37:in_l"
+      "from": "150:out",
+      "to": "137:in_l"
     },
     {
-      "from": "35:out_r",
-      "to": "51:in"
+      "from": "135:out_r",
+      "to": "151:in"
     },
     {
-      "from": "51:out",
-      "to": "37:in_r"
+      "from": "151:out",
+      "to": "137:in_r"
     },
     {
-      "from": "37:out_l",
-      "to": "38:in_l"
+      "from": "137:out_l",
+      "to": "138:in_l"
     },
     {
-      "from": "37:out_r",
-      "to": "38:in_r"
+      "from": "137:out_r",
+      "to": "138:in_r"
     },
     {
-      "from": "38:out_l",
-      "to": "39:in_l"
+      "from": "138:out_l",
+      "to": "139:in_l"
     },
     {
-      "from": "38:out_r",
-      "to": "39:in_r"
+      "from": "138:out_r",
+      "to": "139:in_r"
     },
     {
-      "from": "39:out_l",
-      "to": "40:in_l"
+      "from": "139:out_l",
+      "to": "140:in_l"
     },
     {
-      "from": "39:out_r",
-      "to": "40:in_r"
+      "from": "139:out_r",
+      "to": "140:in_r"
     },
     {
-      "from": "40:out_l",
-      "to": "41:in_l"
+      "from": "140:out_l",
+      "to": "141:in_l"
     },
     {
-      "from": "40:out_r",
-      "to": "41:in_r"
+      "from": "140:out_r",
+      "to": "141:in_r"
     },
     {
-      "from": "41:out_l",
-      "to": "42:in_l"
+      "from": "141:out_l",
+      "to": "142:in_l"
     },
     {
-      "from": "41:out_r",
-      "to": "42:in_r"
+      "from": "141:out_r",
+      "to": "142:in_r"
     },
     {
-      "from": "42:out_l",
-      "to": "43:In1"
+      "from": "142:out_l",
+      "to": "143:In1"
     },
     {
-      "from": "42:out_r",
-      "to": "43:In2"
+      "from": "142:out_r",
+      "to": "143:In2"
     },
     {
-      "from": "43:Out1",
-      "to": "44:in_l"
+      "from": "143:Out1",
+      "to": "144:in_l"
     },
     {
-      "from": "43:Out2",
-      "to": "44:in_r"
+      "from": "143:Out2",
+      "to": "144:in_r"
     },
     {
-      "from": "44:out_l",
+      "from": "144:out_l",
       "to": "system:playback_1"
     },
     {
-      "from": "44:out_r",
+      "from": "144:out_r",
       "to": "system:playback_2"
     }
   ]
