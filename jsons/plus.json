@@ -4,12 +4,21 @@
   "description": "sfizz → Calf Chorus → Calf Reverb → Gain2x2",
   "width": 1200,
   "height": 600,
+  "external_instrument": {
+    "name": "M-VAVE FM-1",
+    "program": 38,
+    "midi_alias": "FM-1-MIDI-1",
+    "channel": 1,
+    "capture": ["fm1:capture_1", "fm1:capture_2"],
+    "destination": ["effect_135:in_l", "effect_135:in_r"],
+    "gain": 0.0
+  },
   "plugins": {
     "10": {
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-k18",
       "bypass": true,
-      "gain": 10.0,
+      "gain": 4.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -23,7 +32,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-salamander",
       "bypass": true,
-      "gain": 13.5,
+      "gain": 2.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -37,7 +46,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-cp80",
       "bypass": true,
-      "gain": 5.0,
+      "gain": 0.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -51,7 +60,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-pianet",
       "bypass": true,
-      "gain": 6.5,
+      "gain": -0.5,
       "x": 100,
       "y": 200,
       "state": {
@@ -65,7 +74,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-wurlitzer",
       "bypass": true,
-      "gain": 7.0,
+      "gain": -1.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -79,7 +88,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-ep200",
       "bypass": true,
-      "gain": 6.0,
+      "gain": 3.5,
       "x": 100,
       "y": 200,
       "state": {
@@ -93,7 +102,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-rhodes",
       "bypass": false,
-      "gain": -0.5,
+      "gain": -3.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -107,7 +116,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfz-electricv-le",
       "bypass": true,
-      "gain": 10.5,
+      "gain": 5.5,
       "x": 100,
       "y": 200,
       "state": {
@@ -118,7 +127,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-clav",
       "bypass": true,
-      "gain": 20.0,
+      "gain": 10.5,
       "x": 100,
       "y": 200,
       "state": {
@@ -129,7 +138,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-ivy-ambient",
       "bypass": true,
-      "gain": 20.0,
+      "gain": 18.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -143,7 +152,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-ivy-close",
       "bypass": true,
-      "gain": 19.5,
+      "gain": 7.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -157,7 +166,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-spanish-guitar",
       "bypass": true,
-      "gain": 6.5,
+      "gain": -2.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -171,7 +180,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-button-accordion",
       "bypass": true,
-      "gain": 1.5,
+      "gain": -6.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -185,7 +194,7 @@
       "uri": "https://github.com/brummer10/Fluida.lv2",
       "symbol": "sf2-westcoast-guitar",
       "bypass": true,
-      "gain": 20.0,
+      "gain": 18.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -196,7 +205,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-mdm-guitar",
       "bypass": true,
-      "gain": 10.0,
+      "gain": -1.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -210,7 +219,7 @@
       "uri": "http://studionumbersix.com/foo/lv2/yc20",
       "symbol": "foo-yc20",
       "bypass": true,
-      "gain": 20.0,
+      "gain": 11.5,
       "x": 300,
       "y": 200,
       "controls": {
@@ -243,7 +252,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-caveman",
       "bypass": true,
-      "gain": 20.0,
+      "gain": 9.0,
       "x": 100,
       "y": 200,
       "state": {
@@ -302,7 +311,7 @@
       "uri": "http://bristol.sourceforge.net/lv2/vox",
       "symbol": "bristol-vox",
       "bypass": true,
-      "gain": 3.5,
+      "gain": 2.0,
       "x": 300,
       "y": 20,
       "controls": {
@@ -313,7 +322,7 @@
       "uri": "https://ho-ro.net/connie/lv2",
       "symbol": "horo-connie",
       "bypass": true,
-      "gain": 7.0,
+      "gain": 1.5,
       "x": 300,
       "y": 20,
       "controls": {
@@ -347,7 +356,7 @@
       "uri": "http://sfztools.github.io/sfizz",
       "symbol": "sfizz-lutheal",
       "bypass": true,
-      "gain": 20.0,
+      "gain": 14.5,
       "x": 100,
       "y": 200,
       "state": {
@@ -361,7 +370,7 @@
       "uri": "https://github.com/brummer10/Fluida.lv2",
       "symbol": "sf2-dance-organs",
       "bypass": true,
-      "gain": 10.0,
+      "gain": 7.5,
       "x": 100,
       "y": 200,
       "preset": 28,
@@ -378,7 +387,7 @@
       "uri": "http://drobilla.net/plugins/mda/EPiano",
       "symbol": "mda-epiano",
       "bypass": true,
-      "gain": 3.0,
+      "gain": -5.0,
       "x": 500,
       "y": 200,
       "lv2_preset": "Bright",
@@ -398,7 +407,7 @@
       "uri": "https://thewavewarden.com/odin2",
       "symbol": "odin2",
       "bypass": true,
-      "gain": 3.0,
+      "gain": 9.0,
       "lv2_preset": "file:///usr/local/lib/lv2/Odin2_Drones.lv2/Circus_Horror_Show.ttl",
       "lv2_preset_scrub": {"bundle": "Odin2_Drones"},
       "lcxl": {
@@ -410,21 +419,21 @@
       "uri": "https://www.modartt.com/lv2/Pianoteq9",
       "symbol": "PTEQ-mkii",
       "bypass": true,
-      "gain": 3.0,
+      "gain": 1.0,
       "lv2_preset": "file:///home/pi/.lv2/Pianoteq_9_MKIISpark.lv2/MKIISpark.ttl"
     },
        "34": {
       "uri": "https://www.modartt.com/lv2/Pianoteq9",
       "symbol": "PTEQ-steinwayB",
       "bypass": true,
-      "gain": 3.0,
+      "gain": -1.5,
       "lv2_preset": "file:///home/pi/.lv2/Pianoteq_9_BBase.lv2/BBase.ttl"
     },
        "35": {
       "uri": "https://www.modartt.com/lv2/Pianoteq9",
       "symbol": "PTEQ-MKIIBowed",
       "bypass": true,
-      "gain": 3.0,
+      "gain": 1.0,
       "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/MKII_Bowed.lv2/MKII_Bowed.ttl"
     },
        "37": {
@@ -438,7 +447,7 @@
       "uri": "https://www.modartt.com/lv2/Pianoteq9",
       "symbol": "PTEQ-steinwayBSombre",
       "bypass": true,
-      "gain": 3.0,
+      "gain": -2.5,
       "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/Steinway_B_Sombre.lv2/Steinway_B_Sombre.ttl"
     },
 

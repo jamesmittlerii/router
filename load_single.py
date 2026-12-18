@@ -36,6 +36,8 @@ from typing import Any, Callable, Optional
 import jack
 import mido
 
+from external_instrument import ExternalInstrument
+
 from lcxl3 import (
     build_custom_mode_messages,
     build_global_channel_midi_messages,
@@ -61,7 +63,7 @@ PIANO_PLUGIN_URIS = frozenset(
         "https://www.modartt.com/lv2/Pianoteq9"
     }
 )
-SL88_TARGET_PORT = "system:midi_playback_1"
+SL88_TARGET_ALIAS = "SL-CTRL"
 FLUIDA_PRESET_CHANNEL = int(os.environ.get("FLUIDA_PRESET_CHANNEL", "1"))  # 1-16, note channel
 FLUIDA_PRESET_CC = int(os.environ.get("FLUIDA_PRESET_CC", "80"))  # CC on COMMON_CHANNEL -> preset
 KILL_PC = 50 # set this to a PC to force a shutdown
@@ -851,7 +853,7 @@ def _jack_process(
     _flush_outgoing_midi(cc_forward_outp, cc_forward_q)
 
 
-def _open_jack_client_once() -> tuple[
+def _open_jack_client_once(external=None) -> tuple[
     jack.Client,
     jack.Port,
     jack.Port,
@@ -868,8 +870,13 @@ def _open_jack_client_once() -> tuple[
     lcxl_outp = c.midi_outports.register("lcxl_out")
     cc_forward_outp = c.midi_outports.register("cc_forward_out")
 
+    if external:
+        external.register(c)
+
     @c.set_process_callback
     def process(frames):
+        if external:
+            external.process(frames, inp)
         _jack_process(
             frames,
             inp,
@@ -891,7 +898,7 @@ def _log_jack_open_retry(attempt: int, exc: Exception) -> None:
     time.sleep(JACK_OPEN_RETRY_DELAY_S)
 
 
-def create_jack_client() -> tuple[
+def create_jack_client(external=None) -> tuple[
     jack.Client,
     jack.Port,
     jack.Port,
@@ -904,7 +911,7 @@ def create_jack_client() -> tuple[
     last_err: Optional[Exception] = None
     for attempt in range(1, JACK_OPEN_RETRIES + 1):
         try:
-            return _open_jack_client_once()
+            return _open_jack_client_once(external)
         except jack.JackOpenError as exc:
             last_err = exc
             if attempt < JACK_OPEN_RETRIES:
@@ -1665,6 +1672,8 @@ class RouterSession:
     lcxl_out_port: Optional[jack.Port] = None
     cc_forward_out_port: Optional[jack.Port] = None
     no_midi_connect: bool = False
+    external: Optional[ExternalInstrument] = None
+    fallback_piano: Optional[int] = None
 
 
 @dataclass
@@ -1828,6 +1837,12 @@ def init_router_session(
         cc_channel=cc_channel,
         send_controller_messages=send_controller_messages,
     )
+    if pb.get("external_instrument"):
+        external = ExternalInstrument(pb["external_instrument"])
+        if external.program in session.plugin_ids or external.program == KILL_PC:
+            raise ValueError("External program conflicts with plugin or shutdown")
+        session.external = external
+        session.program_gains[external.program] = external.gain
     return session, restored_cc
 
 
@@ -2290,8 +2305,14 @@ def sync_sl88_to_active_piano(session: RouterSession) -> None:
         f" {session.active_piano}..."
     )
     src_name = session.out_port.name
-    dst_name = SL88_TARGET_PORT
-    sl_dest = session.jack_client.get_port_by_name(SL88_TARGET_PORT)
+    sl_dest = find_midi_port_by_alias(
+        session.jack_client, SL88_TARGET_ALIAS, is_output=False
+    )
+    if sl_dest is None:
+        print("[SL88 Sync] SL-CTRL destination unavailable")
+        maybe_send_fluida_preset(session, session.active_piano)
+        return
+    dst_name = sl_dest.name
 
     if dst_name == session.in_port.name:
         print(
@@ -2302,9 +2323,10 @@ def sync_sl88_to_active_piano(session: RouterSession) -> None:
         return
 
     try:
-        session.jack_client.connect(session.out_port, sl_dest)
-        session.jack_midi_connections.append((session.out_port, sl_dest))
-        print(f"[SL88 Sync] Connected {src_name} -> {dst_name}")
+        if not session.out_port.is_connected_to(sl_dest):
+            session.jack_client.connect(session.out_port, sl_dest)
+            session.jack_midi_connections.append((session.out_port, sl_dest))
+            print(f"[SL88 Sync] Connected {src_name} -> {dst_name}")
 
         status = 0xC0 | (COMMON_CHANNEL - 1)
         msg_bytes = bytes([status, session.active_piano])
@@ -2498,6 +2520,22 @@ def _apply_output_gain_for_piano(session: RouterSession, prog: int) -> None:
         print(f"   Failed output gain set for {prog}: {e}")
 
 
+def connect_external(session: RouterSession) -> bool:
+    external = session.external
+    if not external or not session.jack_client:
+        return False
+    try:
+        target = find_midi_port_by_alias(
+            session.jack_client, external.alias, is_output=False
+        )
+        if external.connect(session.jack_client, target):
+            return True
+    except jack.JackError as exc:
+        print(f"[External] JACK connection failed: {exc}")
+    print(f"[External] {external.alias} unavailable, keeping software instrument")
+    return False
+
+
 def switch_active_piano(
     session: RouterSession,
     prog: int,
@@ -2505,6 +2543,9 @@ def switch_active_piano(
     persist_state_fn: Callable[..., None],
 ) -> None:
     print(f"   Selecting Piano {prog}...")
+    external = session.external
+    if external and external.enabled and prog != external.program:
+        external.release()
     _set_piano_bypass_states(session.piano_ids, prog)
     arm_cc_soft_takeover(
         prog,
@@ -2516,6 +2557,8 @@ def switch_active_piano(
     )
     _apply_output_gain_for_piano(session, prog)
     session.active_piano = prog
+    if external and prog == external.program:
+        external.enabled = True
     maybe_send_fluida_preset(session, prog)
     if session.send_controller_messages:
         configure_lcxl_for_plugin(session, prog)
@@ -2546,12 +2589,14 @@ def _handle_program_change_message(
         return True
 
     print(f"🎹 PROGRAM CHANGE -> program={prog}, channel={msg.channel}")
-    if prog in session.piano_ids:
-        switch_active_piano(session, prog, cc_pickup, persist_state_fn)
-    else:
-        print(
-            f"   (Program {prog} is not a known piano instance, ignoring switch)"
-        )
+    if session.external and prog == session.external.program:
+        if not connect_external(session):
+            listener_state.last_prog = None
+            return False
+    elif prog not in session.piano_ids:
+        print(f"   (Program {prog} is unknown, ignoring switch)")
+        return False
+    switch_active_piano(session, prog, cc_pickup, persist_state_fn)
     return False
 
 
@@ -2657,6 +2702,12 @@ def run_midi_event_loop(
     )
 
     while not stop_event.is_set():
+        if session.external and session.external.lost_connection():
+            print("[External] Connection lost, restoring software instrument")
+            listener_state.last_prog = None
+            switch_active_piano(session, session.fallback_piano, cc_pickup, persist_state_fn)
+            if session.send_controller_messages:
+                sync_sl88_to_active_piano(session)
         try:
             data = event_q.get(timeout=0.25)
         except queue.Empty:
@@ -2695,7 +2746,7 @@ def run_loader_session(
         session.preset_out_port,
         session.lcxl_out_port,
         session.cc_forward_out_port,
-    ) = create_jack_client()
+    ) = create_jack_client(session.external)
     print(f"Opened JACK client: {session.jack_client.name}")
 
     session.output_gain_instance, session.output_gain_default = find_output_gain_config(
@@ -2703,11 +2754,23 @@ def run_loader_session(
     )
     load_pedalboard_plugins(session)
 
+    restore_external = (
+        session.external is not None and session.restored_piano == session.external.program
+    )
+    if restore_external:
+        session.restored_piano = None
     session.restored_piano = normalize_restored_piano(
         session.restored_piano, session.piano_ids
     )
     print_restored_state(session.restored_piano, restored_cc)
     apply_pedalboard_state(session)
+    if session.external:
+        session.fallback_piano = next(
+            (i for i in session.piano_ids if not session.plugins[str(i)].get("bypass", False)),
+            None,
+        )
+        if session.fallback_piano is None:
+            raise ValueError("External instrument requires a default software instrument")
 
     cc_pickup = init_cc_pickup(session.cc_map, session.applied_params)
     print_startup_piano_status(session.active_piano)
@@ -2728,6 +2791,10 @@ def run_loader_session(
     if session.no_midi_connect:
         run_idle_until_stopped()
     else:
+        if session.external:
+            print(f"[External] Program {session.external.program} -> {session.external.alias}")
+            if restore_external and connect_external(session):
+                switch_active_piano(session, session.external.program, cc_pickup, persist_state_fn)
         if session.send_controller_messages:
             sync_sl88_to_active_piano(session)
         elif session.active_piano is not None:
@@ -2776,6 +2843,8 @@ def main() -> None:
         log(f"Session error: {e}")
         raise
     finally:
+        if session.external:
+            session.external.release()
         cleanup_session(
             loaded_ids=session.loaded_ids,
             active_connections=session.active_connections,

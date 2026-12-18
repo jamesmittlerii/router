@@ -31,11 +31,11 @@ def send_cmd(line: str) -> str:
 def main():
     if len(sys.argv) < 2:
         print("Usage:")
-        print("  modhost_cmd.py <command>")
+        print("  python3 tools/modhost_cmd.py <command>")
         print("Examples:")
-        print("  modhost_cmd.py \"list\"")
-        print("  modhost_cmd.py \"bypass 42 1\"")
-        print("  modhost_cmd.py \"param_set 7 Gain -3.0\"")
+        print("  python3 tools/modhost_cmd.py \"list\"")
+        print("  python3 tools/modhost_cmd.py \"bypass 142 1\"")
+        print("  python3 tools/modhost_cmd.py \"param_set 143 Gain -3.0\"")
         sys.exit(1)
 
     cmd = " ".join(sys.argv[1:])

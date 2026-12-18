@@ -8,12 +8,12 @@ same SysEx payload as load_single.py, and sends it to the LCXL3 DAW-In port.
 Works with the LCXL3 connected directly to this PC (rtmidi) or via JACK.
 
 Examples:
-  python test/lcxl3_setup_plugin.py --list-ports
-  python test/lcxl3_setup_plugin.py 26
-  python test/lcxl3_setup_plugin.py 26 --pedalboard jsons/plus.json
-  python test/lcxl3_setup_plugin.py 26 --dry-run
-  python test/lcxl3_setup_plugin.py 26 --listen 15
-  python test/lcxl3_setup_plugin.py 28 --backend jack
+  python diagnostics/lcxl3_setup_plugin.py --list-ports
+  python diagnostics/lcxl3_setup_plugin.py 26
+  python diagnostics/lcxl3_setup_plugin.py 26 --pedalboard jsons/plus.json
+  python diagnostics/lcxl3_setup_plugin.py 26 --dry-run
+  python diagnostics/lcxl3_setup_plugin.py 26 --listen 15
+  python diagnostics/lcxl3_setup_plugin.py 28 --backend jack
 """
 
 from __future__ import annotations
@@ -331,7 +331,7 @@ def _print_no_usb_midi_help() -> None:
     print("On the hardware: Shift + Mode (Edit menu):")
     print("  - Output Port: enable USB Main (or Main USB MIDI)")
     print("  - Confirm you are in the Custom Mode that was programmed")
-    print("Then re-run:  python test/lcxl3_setup_plugin.py 26 --probe-only 15")
+    print("Then re-run:  python diagnostics/lcxl3_setup_plugin.py 26 --probe-only 15")
 
 
 def listen_rtmidi_cc(

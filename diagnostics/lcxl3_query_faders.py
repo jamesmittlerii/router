@@ -9,9 +9,9 @@ strategies and prints everything it hears.
 Requires: python3-jack-client, mido, JACK running, LCXL3 connected.
 
 Examples:
-  python3 test/lcxl3_query_faders.py
-  python3 test/lcxl3_query_faders.py --enter-daw-mode
-  python3 test/lcxl3_query_faders.py --method sysex --enter-daw-mode
+  python3 diagnostics/lcxl3_query_faders.py
+  python3 diagnostics/lcxl3_query_faders.py --enter-daw-mode
+  python3 diagnostics/lcxl3_query_faders.py --method sysex --enter-daw-mode
 """
 
 from __future__ import annotations

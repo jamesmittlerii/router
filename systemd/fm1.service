@@ -1,0 +1,21 @@
+[Unit]
+Description=FM-1 USB stereo capture into JACK
+Requires=jack.service
+After=jack.service
+PartOf=jack.service
+StartLimitIntervalSec=0
+
+[Service]
+User=pi
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+Environment=JACK_NO_START_SERVER=1
+ExecStartPre=/usr/bin/jack_wait -w
+ExecStart=/bin/sh -c 'until test -e /proc/asound/FM1/stream0; do sleep 3; done; exec /usr/bin/zita-a2j -j fm1 -d hw:FM1,0 -r 44100 -p 256 -n 3 -c 2'
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=5
+
+[Install]
+WantedBy=jack.service

@@ -10,9 +10,9 @@ top-level JSON `gain` values.
 Run this instead of load_single.py during calibration (not alongside it).
 
 Example:
-  python3 calibrate_gain.py jsons/plus.json
-  python3 calibrate_gain.py jsons/plus.json --target -18 --instrument 16
-  python3 calibrate_gain.py jsons/plus.json --no-load --no-cleanup
+  python3 tools/calibrate_gain.py jsons/plus.json
+  python3 tools/calibrate_gain.py jsons/plus.json --target -18 --instrument 16
+  python3 tools/calibrate_gain.py jsons/plus.json --no-load --no-cleanup
 
 Requires: python3-jack-client, mido is not required.
 """

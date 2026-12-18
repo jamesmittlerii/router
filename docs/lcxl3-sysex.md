@@ -1,6 +1,6 @@
 # Launch Control XL3 — custom mode SysEx notes
 
-Reverse-engineered from **Novation Components** `.syx` exports and validated on hardware with `lcxl3.py`, `test/lcxl3_setup_plugin.py`, and `load_single.py`.
+Reverse-engineered from **Novation Components** `.syx` exports and validated on hardware with `lcxl3.py`, `diagnostics/lcxl3_setup_plugin.py`, and `load_single.py`.
 
 Public Novation documentation is **incomplete** for custom-mode writes. Components is the reference implementation. The programmer reference is accurate for **DAW-In feature controls** (global MIDI channel), but not sufficient to build a working uploader from prose alone.
 
@@ -154,13 +154,13 @@ Labels come from `midi_cc` entries (`label`, `lv2_preset`, `param`, `symbol`, or
 
 ```bash
 # Upload layout for plugin 28 (Connie), listen for CC on USB Main
-python test/lcxl3_setup_plugin.py 28 --listen 150
+python diagnostics/lcxl3_setup_plugin.py 28 --listen 150
 
 # Parse a Components export
-python test/lcxl3_analyze_syx.py path/to/export.syx
+python diagnostics/lcxl3_analyze_syx.py path/to/export.syx
 
 # Diff two exports (e.g. different global channels)
-python test/lcxl3_diff_syx.py ch1.syx ch2.syx
+python diagnostics/lcxl3_diff_syx.py ch1.syx ch2.syx
 ```
 
 ## Code references
@@ -169,4 +169,4 @@ python test/lcxl3_diff_syx.py ch1.syx ch2.syx
 |------|------|
 | `lcxl3.py` | SysEx builder |
 | `load_single.py` | `configure_lcxl_for_plugin()`, CC routing |
-| `test/lcxl3_setup_plugin.py` | Standalone upload + listen (Windows rtmidi / Linux JACK) |
+| `diagnostics/lcxl3_setup_plugin.py` | Standalone upload + listen (Windows rtmidi / Linux JACK) |

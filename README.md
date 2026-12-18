@@ -10,7 +10,7 @@ The main use case: preload many **sfizz** (SFZ) instruments plus a shared LV2 ef
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  MIDI in (@alias:SL-CTRL)                                                │
 │       │                                                                 │
-│       ├──► instruments 10–31  (one active, rest bypassed)              │
+│       ├──► instruments 10–37  (one active, rest bypassed)              │
 │       │         │                                                       │
 │       │         └──► shared stereo FX bus ──► system:playback           │
 │       │                                                                 │
@@ -30,7 +30,7 @@ The main use case: preload many **sfizz** (SFZ) instruments plus a shared LV2 ef
 
 `plus.json` is the full production pedalboard: many parallel instruments feeding one shared effects bus.
 
-### Instruments (instance IDs 10–31)
+### Instruments (instance IDs 10–37)
 
 All instances receive MIDI from `@alias:SL-CTRL` (SL88 control port). Audio outputs are summed into the shared bus. Only one instrument is un-bypassed at a time (default: **16 = Rhodes**).
 
@@ -58,51 +58,87 @@ All instances receive MIDI from `@alias:SL-CTRL` (SL88 control port). Audio outp
 | 29 | sfizz-lutheal | Lutheal cimbalom |
 | 30 | sf2-dance-organs | Dance Organs (Fluida) |
 | 31 | mda-epiano | MDA ePiano |
+| 32 | odin2 | Odin2 |
+| 33–37 | PTEQ | Pianoteq presets |
 
 Sampler plugins are mostly **sfizz** (`http://sfztools.github.io/sfizz`). SFZ file paths are set per instance via `state` (`sfzfile` patch key). Fluida, organ/synth LV2s, and MDA ePiano are also switchable once their URIs are listed in `PIANO_PLUGIN_URIS` in `load_single.py`.
 
-### Shared FX chain (instance IDs 35–44)
+### Shared FX chain (instance IDs 135–144)
 
-All instrument stereo outputs connect into **Calf StereoTools** (35), then through a stereo effects chain:
+All instrument stereo outputs connect into **Calf StereoTools** (135), then through a stereo effects chain:
 
 ```
-Instruments (10–31)
+Instruments (10–137)
         │
         ▼
-  StereoTools (35)          mode 5, always on — summing / stereo utility
+  StereoTools (135)          mode 5, always on — summing / stereo utility
         │
    ┌────┴────┐
    ▼         ▼
- wah L (50)  wah R (51)     Guitarix switchless wah, per-channel (bypassed)
+ wah L (150)  wah R (151)     Guitarix switchless wah, per-channel (bypassed)
    │         │
    └────┬────┘
         ▼
-  Saturator (37)             Calf — bypassed
+  Saturator (137)             Calf — bypassed
         ▼
-  Para EQ (38)               LSP x16 stereo — bypassed
+  Para EQ (138)               LSP x16 stereo — bypassed
         ▼
-  Compressor (39)            Calf — bypassed
+  Compressor (139)            Calf — bypassed
         ▼
-  Pulsator (40)              Calf — bypassed
+  Pulsator (140)              Calf — bypassed
         ▼
-  MultiChorus (41)           Calf — on
+  MultiChorus (141)           Calf — on
         ▼
-  Reverb (42)                Calf — bypassed
+  Reverb (142)                Calf — bypassed
         ▼
-  Gain2x2 (43)               MOD gain stage — on
+  Gain2x2 (143)               MOD gain stage — on
         ▼
-  Limiter (44)               LSP stereo — bypassed
+  Limiter (144)               LSP stereo — bypassed
         ▼
   system:playback_1/2
 ```
 
 The wah stage splits left and right after StereoTools so each channel can be processed independently before rejoining at the saturator.
 
-Most FX slots are present in the chain but **bypassed** in the JSON — they can be toggled live via `modhost_cmd.py` without reconfiguring the pedalboard.
+Most FX slots are present in the chain but **bypassed** in the JSON — they can be toggled live via `tools/modhost_cmd.py` without reconfiguring the pedalboard.
+
+### M-VAVE FM-1 over USB (PC 38)
+
+Use an SL88 program that sends MIDI program 38 (P039 if numbered from one).
+Select voices on the FM-1 itself. The router sends notes, pitch bend and CCs
+1, 11, 64, 120 and 123 on channel 1. It filters bank and program changes.
+The one optional `external_instrument` entry in `jsons/plus.json` sets the
+program, channel, MIDI alias, audio ports and shared output gain in dB.
+
+`systemd/fm1.service` runs `zita-a2j` for stereo capture at 44.1 kHz. JACK
+keeps the AIR 192|4 as master at 48 kHz, 256 frames, two periods. On this
+Pi 5, use separate USB controllers for the two audio devices. We observed
+USB endpoint timeouts at JACK priority 70 and successful capture at 35.
+
+For this Pi layout, install `external_instrument.py` alongside `load_single.py`
+in `/opt/router` and deploy the updated `jsons/plus.json`. Set
+`JACK_PRIORITY=35` in `/etc/default/jack`. With the rig idle, run:
+
+```sh
+sudo install -m 644 systemd/fm1.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable fm1.service
+sudo systemctl restart jack.service
+systemctl is-active jack fm1 mod-host router-loader
+jack_lsp -c
+```
+
+The bridge waits for the FM-1 when absent. PC 38 connects both capture
+channels through the router's one-block fade to StereoTools 135. Selecting
+a software program mutes that path and releases notes. A missing device
+at selection leaves the current instrument active. Loss of a bridge link
+while playing restores Rhodes (16). Re-select 38 after reconnecting.
+Avoid unplugging during performance. A USB controller failure can take
+the SL88 offline too. For service logs use `journalctl -b -u fm1 -u router-loader`.
 
 ### MIDI Program Change mapping
 
-Program Change value **equals the mod-host instance ID**:
+For software instruments the Program Change value **equals the mod-host instance ID**:
 
 - PC **10** → K18 Upright
 - PC **16** → Rhodes (matches SL88 patch P017 if 0-based PC)
@@ -258,14 +294,14 @@ python3 load_single.py \
 
 On exit (Ctrl+C / SIGTERM), the loader disconnects ports and removes loaded plugins from mod-host.
 
-**SL88 sync:** After load, if an active piano is known, the loader sends a one-shot Program Change on **MIDI channel 2** (`COMMON_CHANNEL`) to `system:midi_playback_1` so the keyboard display matches the host.
+**SL88 sync:** After load, if an active piano is known, the loader sends a one-shot Program Change on **MIDI channel 2** (`COMMON_CHANNEL`) to the JACK MIDI destination matching `SL-CTRL` so the keyboard display matches the host.
 
-### `modhost_cmd.py` — ad-hoc mod-host control
+### `tools/modhost_cmd.py` — ad-hoc mod-host control
 
 ```bash
-python3 modhost_cmd.py list
-python3 modhost_cmd.py "bypass 42 0"      # enable reverb
-python3 modhost_cmd.py "param_set 43 Gain -3.0"
+python3 tools/modhost_cmd.py list
+python3 tools/modhost_cmd.py "bypass 142 0"      # enable reverb
+python3 tools/modhost_cmd.py "param_set 143 Gain -3.0"
 ```
 
 ### Launch Control XL3
@@ -273,14 +309,21 @@ python3 modhost_cmd.py "param_set 43 Gain -3.0"
 Plugins with an `lcxl` section in the pedalboard JSON get a custom-mode SysEx upload on program change (fader/encoder CC maps and labels). Pedalboards without any `lcxl` sections do not connect the LCXL output or send controller setup messages. See **[docs/lcxl3-sysex.md](docs/lcxl3-sysex.md)** for the reverse-engineered format, common wrong assumptions, and test commands.
 
 ```bash
-python test/lcxl3_setup_plugin.py 26 --listen 150   # Caveman (SFZ pass-through)
-python test/lcxl3_setup_plugin.py 28 --listen 150   # Connie (CC → LV2 params)
-python test/lcxl3_setup_plugin.py 30 --listen 150   # Dance Organs (encoder CC80 → Fluida preset)
-python test/lcxl3_setup_plugin.py 31 --listen 150   # MDA ePiano (CC → lv2_preset)
-python test/lcxl3_setup_plugin.py 32 --listen 150   # Odin 2 (encoder CC80 → LV2 preset scrub)
+python diagnostics/lcxl3_setup_plugin.py 26 --listen 150   # Caveman (SFZ pass-through)
+python diagnostics/lcxl3_setup_plugin.py 28 --listen 150   # Connie (CC → LV2 params)
+python diagnostics/lcxl3_setup_plugin.py 30 --listen 150   # Dance Organs (encoder CC80 → Fluida preset)
+python diagnostics/lcxl3_setup_plugin.py 31 --listen 150   # MDA ePiano (CC → lv2_preset)
+python diagnostics/lcxl3_setup_plugin.py 32 --listen 150   # Odin 2 (encoder CC80 → LV2 preset scrub)
 ```
 
-### `test/` — development utilities
+### Repository layout
+
+- The root Python modules run the router and handle external instruments and the Launch Control XL.
+- `tools/` contains mod-host control and gain calibration commands. Use `balance_live.py` with the running FM-1 rig. Run the older `calibrate_gain.py` with the router stopped.
+- `diagnostics/` contains manual hardware probes and experimental scripts.
+- `test/` contains automated tests and fixtures. Run `python3 -m unittest discover -s test` from the repository root with the JACK Python bindings and Mido installed.
+
+### Manual diagnostics
 
 Shell scripts (`jalv_chain*.sh`, `vanilla.sh`, `teardown.sh`) exercise individual LV2 chains with `jalv`. Python helpers send test Program Changes (`pc.py`, `pc2.py`), probe MIDI (`listen3.py`), or run earlier loader iterations (`load.py`).
 
@@ -364,3 +407,31 @@ This disables Program Change input, listens for MiniLab mapped CC messages on MI
 - Python 3 with `jack` and `mido`
 - LV2 plugins as referenced in your JSON (sfizz, Calf, LSP, Guitarix, MOD Gain2x2, Fluida, etc.)
 - SFZ/SF2 sample libraries at the paths configured in your JSON
+
+### Balance software instruments against the FM-1
+
+On the Pi, leave the live router running with `plus.json`, the FM-1 on
+your reference sound, and the keys and pedals released. Use the following
+commands in `/opt/router` with fresh output file names.
+
+```sh
+python3 tools/balance_live.py jsons/plus.json levels.json
+# Inspect levels.json and edit any recommended "new" values before applying.
+python3 tools/balance_live.py jsons/plus.json levels.json --apply-report plus-balanced.json
+diff -u jsons/plus.json plus-balanced.json
+```
+
+The first command temporarily disconnects the two effect 144 playback
+links. It selects each software instrument through the router, measures
+the stereo signal after the shared effects, then restores the starting
+program and playback. Avoid playing or switching programs during the run.
+The FM-1's onboard speaker may still sound. Use `--programs 16 33 34`
+to measure a subset. The second command writes a separate candidate config.
+Deploy it to the configured board path and restart `router-loader` to use it.
+
+The report compares relative K-weighted stereo levels for three phrases
+at velocities 55, 85 and 112. The middle phrase counts twice. Gains are
+rounded to half-decibels, with a 6 dB boost limit and a target of 3 dB
+sample peak headroom on the test. Larger chords, different patches and
+other effects may produce higher peaks. This adjusts fixed program gains
+and leaves velocity response intact.

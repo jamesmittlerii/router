@@ -6,8 +6,8 @@ Runs alongside mod-host; no socket connection needed. Default tap is the left
 output of Calf StereoTools at effect instance 35.
 
 Example:
-  python3 scripts/mod_level_meter.py
-  python3 scripts/mod_level_meter.py --port effect_35:out_l
+  python3 diagnostics/mod_level_meter.py
+  python3 diagnostics/mod_level_meter.py --port effect_35:out_l
 
 Requires: sudo apt install python3-jack-client  (numpy not required)
 """
