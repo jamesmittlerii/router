@@ -10,7 +10,7 @@ The main use case: preload many **sfizz** (SFZ) instruments plus a shared LV2 ef
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  MIDI in (@alias:SL-CTRL)                                                │
 │       │                                                                 │
-│       ├──► instruments 10–37  (one active, rest bypassed)              │
+│       ├──► instruments 10–34  (one active, rest bypassed)              │
 │       │         │                                                       │
 │       │         └──► shared stereo FX bus ──► system:playback           │
 │       │                                                                 │
@@ -30,7 +30,7 @@ The main use case: preload many **sfizz** (SFZ) instruments plus a shared LV2 ef
 
 `plus.json` is the full production pedalboard: many parallel instruments feeding one shared effects bus.
 
-### Instruments (instance IDs 10–37)
+### Instruments (instance IDs 10–34)
 
 All instances receive MIDI from `@alias:SL-CTRL` (SL88 control port). Audio outputs are summed into the shared bus. Only one instrument is un-bypassed at a time (default: **16 = Rhodes**).
 
@@ -59,7 +59,7 @@ All instances receive MIDI from `@alias:SL-CTRL` (SL88 control port). Audio outp
 | 30 | sf2-dance-organs | Dance Organs (Fluida) |
 | 31 | mda-epiano | MDA ePiano |
 | 32 | odin2 | Odin2 |
-| 33–37 | PTEQ | Pianoteq presets |
+| 33–34 | PTEQ | Pianoteq presets |
 
 Sampler plugins are mostly **sfizz** (`http://sfztools.github.io/sfizz`). SFZ file paths are set per instance via `state` (`sfzfile` patch key). Fluida, organ/synth LV2s, and MDA ePiano are also switchable once their URIs are listed in `PIANO_PLUGIN_URIS` in `load_single.py`.
 
@@ -68,7 +68,7 @@ Sampler plugins are mostly **sfizz** (`http://sfztools.github.io/sfizz`). SFZ fi
 All instrument stereo outputs connect into **Calf StereoTools** (135), then through a stereo effects chain:
 
 ```
-Instruments (10–137)
+Instruments (10–34)
         │
         ▼
   StereoTools (135)          mode 5, always on — summing / stereo utility

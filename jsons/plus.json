@@ -429,27 +429,6 @@
       "gain": -1.5,
       "lv2_preset": "file:///home/pi/.lv2/Pianoteq_9_BBase.lv2/BBase.ttl"
     },
-       "35": {
-      "uri": "https://www.modartt.com/lv2/Pianoteq9",
-      "symbol": "PTEQ-MKIIBowed",
-      "bypass": true,
-      "gain": 1.0,
-      "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/MKII_Bowed.lv2/MKII_Bowed.ttl"
-    },
-       "37": {
-      "uri": "https://www.modartt.com/lv2/Pianoteq9",
-      "symbol": "PTEQ-W2Bowed",
-      "bypass": true,
-      "gain": 3.0,
-        "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/W2_Bowed.lv2/W2_Bowed.ttl"
-    },
-       "36": {
-      "uri": "https://www.modartt.com/lv2/Pianoteq9",
-      "symbol": "PTEQ-steinwayBSombre",
-      "bypass": true,
-      "gain": -2.5,
-      "lv2_preset": "file:///home/pi/.lv2/Pianoteq9-fullstate-dumped/Steinway_B_Sombre.lv2/Steinway_B_Sombre.ttl"
-    },
 
     "135": {
       "uri": "http://calf.sourceforge.net/plugins/StereoTools",
@@ -680,42 +659,6 @@
     },
     { 
       "from": "34:audio_out_2",
-      "to": "135:in_r"
-    },
-         { 
-       "from": "@alias:SL-CTRL",
-       "to": "35:in"
-    },
-    { 
-      "from": "35:audio_out_1",
-      "to": "135:in_l"
-    },
-    { 
-      "from": "35:audio_out_2",
-      "to": "135:in_r"
-    },
-     { 
-       "from": "@alias:SL-CTRL",
-       "to": "36:in"
-    },
-    { 
-      "from": "36:audio_out_1",
-      "to": "135:in_l"
-    },
-    { 
-      "from": "36:audio_out_2",
-      "to": "135:in_r"
-    },
-     { 
-       "from": "@alias:SL-CTRL",
-       "to": "37:in"
-    },
-    { 
-      "from": "37:audio_out_1",
-      "to": "135:in_l"
-    },
-    { 
-      "from": "37:audio_out_2",
       "to": "135:in_r"
     },
 
