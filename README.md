@@ -136,6 +136,16 @@ while playing restores Rhodes (16). Re-select 38 after reconnecting.
 Avoid unplugging during performance. A USB controller failure can take
 the SL88 offline too. For service logs use `journalctl -b -u fm1 -u router-loader`.
 
+### Behringer Model D (PC 39)
+
+Plug the Model D's main output into input 3 of the audio interface, and the
+SL88's DIN MIDI out into the Model D. Use an SL88 program that sends MIDI
+program 39 (P040 if numbered from one) and plays the DIN zone. The router
+sends no MIDI; it feeds `system:capture_3` to both inputs of StereoTools 135.
+
+Extra hardware instruments go in the `external_instruments` list in
+`jsons/plus.json`. Leave out `midi_alias` for an audio-only instrument.
+
 ### MIDI Program Change mapping
 
 For software instruments the Program Change value **equals the mod-host instance ID**:

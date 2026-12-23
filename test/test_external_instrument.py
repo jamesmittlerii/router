@@ -46,6 +46,23 @@ class ExternalTest(unittest.TestCase):
                 self.assertEqual(list(memoryview(port.get_buffer()).cast("f")), expected)
 
 
+class AudioOnlyTest(unittest.TestCase):
+    def test_needs_no_midi_port(self):
+        ext = ExternalInstrument(dict(
+            program=39, gain=0,
+            capture=["system:capture_3"] * 2, destination=["c", "d"],
+        ))
+        client = Mock(blocksize=4)
+        client.inports.register.side_effect = lambda name: Mock(
+            is_output=False, **{"is_connected_to.return_value": False})
+        client.outports.register.side_effect = lambda name: Mock(
+            is_output=True, **{"is_connected_to.return_value": False})
+        ext.register(client)
+        client.midi_outports.register.assert_not_called()
+        self.assertTrue(ext.connect(client, None))
+        self.assertEqual(client.connect.call_count, 4)
+
+
 class RouterTest(unittest.TestCase):
     def test_sl88_reuses_sync_connection(self):
         import load_single as router
@@ -63,7 +80,7 @@ class RouterTest(unittest.TestCase):
         import load_single as router
         from unittest.mock import patch
         session = Mock(active_piano=37)
-        session.external.program = 38
+        session.externals = {38: Mock()}
         msg = Mock(type="program_change", program=38, channel=1)
         state = router.MidiListenerState()
         with patch.object(router, "connect_external", side_effect=[False, True]), \

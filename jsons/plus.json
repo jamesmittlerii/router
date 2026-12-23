@@ -13,6 +13,15 @@
     "destination": ["effect_135:in_l", "effect_135:in_r"],
     "gain": 0.0
   },
+  "external_instruments": [
+    {
+      "name": "Behringer Model D",
+      "program": 39,
+      "capture": ["system:capture_3", "system:capture_3"],
+      "destination": ["effect_135:in_l", "effect_135:in_r"],
+      "gain": 0.0
+    }
+  ],
   "plugins": {
     "10": {
       "uri": "http://sfztools.github.io/sfizz",

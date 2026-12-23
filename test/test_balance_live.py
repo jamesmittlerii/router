@@ -49,7 +49,7 @@ class BalanceTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[1] / "jsons" / "plus.json"
         board = json.loads(source.read_text())
         rows = []
-        for pc in range(10, 38):
+        for pc in range(10, 35):
             plugin = board["plugins"][str(pc)]
             rows.append(dict(pc=pc, symbol=plugin["symbol"], old=plugin["gain"], new=1.25))
             plugin["gain"] = 1.25

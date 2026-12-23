@@ -172,13 +172,13 @@ def main():
     parser.add_argument("board", type=Path)
     parser.add_argument("report", type=Path)
     parser.add_argument("--apply-report", type=Path, metavar="NEW_BOARD")
-    parser.add_argument("--programs", nargs="+", type=int, default=list(range(10,38)))
+    parser.add_argument("--programs", nargs="+", type=int, default=list(range(10,35)))
     args = parser.parse_args()
     board = json.loads(args.board.read_text())
     if args.apply_report:
         text = args.board.read_text()
         for row in json.loads(args.report.read_text()):
-            if not 10 <= row["pc"] <= 37 or not -40 <= row["new"] <= 40:
+            if not 10 <= row["pc"] <= 34 or not -40 <= row["new"] <= 40:
                 raise ValueError("Invalid program or gain")
             plugin = board["plugins"][str(row["pc"])]
             if plugin["gain"] != row["old"] or plugin["symbol"] != row["symbol"]:
@@ -193,8 +193,8 @@ def main():
         with args.apply_report.open("x") as out:
             out.write(text)
         return
-    if args.report.exists() or not all(10 <= n <= 37 for n in args.programs):
-        parser.error("Use a new report path and software programs 10–37")
+    if args.report.exists() or not all(10 <= n <= 34 for n in args.programs):
+        parser.error("Use a new report path and software programs 10–34")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     clips = capture(board, [REFERENCE, *args.programs])
     ref, peak = measure(clips.pop(REFERENCE))

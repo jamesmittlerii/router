@@ -1,4 +1,4 @@
-"""One optional stereo hardware instrument on a JACK pedalboard."""
+"""Optional hardware instruments on a JACK pedalboard."""
 
 import time
 
@@ -6,8 +6,10 @@ import time
 class ExternalInstrument:
     def __init__(self, config):
         self.program = int(config["program"])
-        self.alias = config["midi_alias"]
-        self.channel = int(config["channel"]) - 1
+        self.name = config.get("name", f"program {self.program}")
+        # No midi_alias: audio only, the keyboard reaches the instrument directly.
+        self.alias = config.get("midi_alias")
+        self.channel = int(config.get("channel", 1)) - 1
         if not 0 <= self.channel < 16 or not 0 <= self.program < 128:
             raise ValueError("Invalid external instrument MIDI channel or program")
         self.sources = config["capture"]
@@ -15,6 +17,7 @@ class ExternalInstrument:
         if len(self.sources) != 2 or len(self.targets) != 2:
             raise ValueError("External instrument requires two capture and destination ports")
         self.gain = float(config["gain"])
+        self.midi = None
         self.enabled = False
         self.playing = False
         self.notes = set()
@@ -22,15 +25,19 @@ class ExternalInstrument:
         self.next_check = 0.0
 
     def register(self, client):
-        self.midi = client.midi_outports.register("external_midi")
-        self.inputs = [client.inports.register("external_in_" + side) for side in "lr"]
-        self.outputs = [client.outports.register("external_out_" + side) for side in "lr"]
+        prefix = f"external{self.program}_"
+        if self.alias:
+            self.midi = client.midi_outports.register(prefix + "midi")
+        self.inputs = [client.inports.register(prefix + "in_" + side) for side in "lr"]
+        self.outputs = [client.outports.register(prefix + "out_" + side) for side in "lr"]
         self.silence = bytes(client.blocksize * 4)
 
     def connect(self, client, midi_target):
-        if midi_target is None:
-            return False
-        links = [(self.midi, midi_target.name)]
+        links = []
+        if self.alias:
+            if midi_target is None:
+                return False
+            links.append((self.midi, midi_target.name))
         for own, name in zip(self.inputs, self.sources):
             links.append((own, name))
         for own, name in zip(self.outputs, self.targets):
@@ -87,11 +94,12 @@ class ExternalInstrument:
 
     def process(self, frames, keyboard):
         enabled = self.enabled
-        self.midi.clear_buffer()
-        if enabled:
-            self._forward(keyboard.incoming_midi_events())
-        elif self.playing:
-            self._panic()
+        if self.midi:
+            self.midi.clear_buffer()
+            if enabled:
+                self._forward(keyboard.incoming_midi_events())
+            elif self.playing:
+                self._panic()
 
         # Bulk copy in steady state. Only the transition block needs a ramp.
         for source, target in zip(self.inputs, self.outputs):

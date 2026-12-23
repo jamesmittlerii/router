@@ -853,7 +853,7 @@ def _jack_process(
     _flush_outgoing_midi(cc_forward_outp, cc_forward_q)
 
 
-def _open_jack_client_once(external=None) -> tuple[
+def _open_jack_client_once(externals=()) -> tuple[
     jack.Client,
     jack.Port,
     jack.Port,
@@ -870,12 +870,12 @@ def _open_jack_client_once(external=None) -> tuple[
     lcxl_outp = c.midi_outports.register("lcxl_out")
     cc_forward_outp = c.midi_outports.register("cc_forward_out")
 
-    if external:
+    for external in externals:
         external.register(c)
 
     @c.set_process_callback
     def process(frames):
-        if external:
+        for external in externals:
             external.process(frames, inp)
         _jack_process(
             frames,
@@ -898,7 +898,7 @@ def _log_jack_open_retry(attempt: int, exc: Exception) -> None:
     time.sleep(JACK_OPEN_RETRY_DELAY_S)
 
 
-def create_jack_client(external=None) -> tuple[
+def create_jack_client(externals=()) -> tuple[
     jack.Client,
     jack.Port,
     jack.Port,
@@ -911,7 +911,7 @@ def create_jack_client(external=None) -> tuple[
     last_err: Optional[Exception] = None
     for attempt in range(1, JACK_OPEN_RETRIES + 1):
         try:
-            return _open_jack_client_once(external)
+            return _open_jack_client_once(externals)
         except jack.JackOpenError as exc:
             last_err = exc
             if attempt < JACK_OPEN_RETRIES:
@@ -1672,7 +1672,7 @@ class RouterSession:
     lcxl_out_port: Optional[jack.Port] = None
     cc_forward_out_port: Optional[jack.Port] = None
     no_midi_connect: bool = False
-    external: Optional[ExternalInstrument] = None
+    externals: dict[int, ExternalInstrument] = field(default_factory=dict)
     fallback_piano: Optional[int] = None
 
 
@@ -1837,11 +1837,14 @@ def init_router_session(
         cc_channel=cc_channel,
         send_controller_messages=send_controller_messages,
     )
+    configs = list(pb.get("external_instruments", []))
     if pb.get("external_instrument"):
-        external = ExternalInstrument(pb["external_instrument"])
-        if external.program in session.plugin_ids or external.program == KILL_PC:
-            raise ValueError("External program conflicts with plugin or shutdown")
-        session.external = external
+        configs.insert(0, pb["external_instrument"])
+    for config in configs:
+        external = ExternalInstrument(config)
+        if external.program in (*session.plugin_ids, *session.externals, KILL_PC):
+            raise ValueError(f"External program {external.program} is already in use")
+        session.externals[external.program] = external
         session.program_gains[external.program] = external.gain
     return session, restored_cc
 
@@ -2520,19 +2523,21 @@ def _apply_output_gain_for_piano(session: RouterSession, prog: int) -> None:
         print(f"   Failed output gain set for {prog}: {e}")
 
 
-def connect_external(session: RouterSession) -> bool:
-    external = session.external
+def connect_external(session: RouterSession, prog: int) -> bool:
+    external = session.externals.get(prog)
     if not external or not session.jack_client:
         return False
     try:
-        target = find_midi_port_by_alias(
-            session.jack_client, external.alias, is_output=False
-        )
+        target = None
+        if external.alias:
+            target = find_midi_port_by_alias(
+                session.jack_client, external.alias, is_output=False
+            )
         if external.connect(session.jack_client, target):
             return True
     except jack.JackError as exc:
         print(f"[External] JACK connection failed: {exc}")
-    print(f"[External] {external.alias} unavailable, keeping software instrument")
+    print(f"[External] {external.name} unavailable, keeping software instrument")
     return False
 
 
@@ -2543,9 +2548,9 @@ def switch_active_piano(
     persist_state_fn: Callable[..., None],
 ) -> None:
     print(f"   Selecting Piano {prog}...")
-    external = session.external
-    if external and external.enabled and prog != external.program:
-        external.release()
+    for program, external in session.externals.items():
+        if external.enabled and program != prog:
+            external.release()
     _set_piano_bypass_states(session.piano_ids, prog)
     arm_cc_soft_takeover(
         prog,
@@ -2557,8 +2562,8 @@ def switch_active_piano(
     )
     _apply_output_gain_for_piano(session, prog)
     session.active_piano = prog
-    if external and prog == external.program:
-        external.enabled = True
+    if prog in session.externals:
+        session.externals[prog].enabled = True
     maybe_send_fluida_preset(session, prog)
     if session.send_controller_messages:
         configure_lcxl_for_plugin(session, prog)
@@ -2589,8 +2594,8 @@ def _handle_program_change_message(
         return True
 
     print(f"🎹 PROGRAM CHANGE -> program={prog}, channel={msg.channel}")
-    if session.external and prog == session.external.program:
-        if not connect_external(session):
+    if prog in session.externals:
+        if not connect_external(session, prog):
             listener_state.last_prog = None
             return False
     elif prog not in session.piano_ids:
@@ -2702,7 +2707,7 @@ def run_midi_event_loop(
     )
 
     while not stop_event.is_set():
-        if session.external and session.external.lost_connection():
+        if any(e.lost_connection() for e in session.externals.values()):
             print("[External] Connection lost, restoring software instrument")
             listener_state.last_prog = None
             switch_active_piano(session, session.fallback_piano, cc_pickup, persist_state_fn)
@@ -2746,7 +2751,7 @@ def run_loader_session(
         session.preset_out_port,
         session.lcxl_out_port,
         session.cc_forward_out_port,
-    ) = create_jack_client(session.external)
+    ) = create_jack_client(list(session.externals.values()))
     print(f"Opened JACK client: {session.jack_client.name}")
 
     session.output_gain_instance, session.output_gain_default = find_output_gain_config(
@@ -2754,17 +2759,16 @@ def run_loader_session(
     )
     load_pedalboard_plugins(session)
 
-    restore_external = (
-        session.external is not None and session.restored_piano == session.external.program
-    )
-    if restore_external:
+    restore_external = None
+    if session.restored_piano in session.externals:
+        restore_external = session.restored_piano
         session.restored_piano = None
     session.restored_piano = normalize_restored_piano(
         session.restored_piano, session.piano_ids
     )
     print_restored_state(session.restored_piano, restored_cc)
     apply_pedalboard_state(session)
-    if session.external:
+    if session.externals:
         session.fallback_piano = next(
             (i for i in session.piano_ids if not session.plugins[str(i)].get("bypass", False)),
             None,
@@ -2791,10 +2795,10 @@ def run_loader_session(
     if session.no_midi_connect:
         run_idle_until_stopped()
     else:
-        if session.external:
-            print(f"[External] Program {session.external.program} -> {session.external.alias}")
-            if restore_external and connect_external(session):
-                switch_active_piano(session, session.external.program, cc_pickup, persist_state_fn)
+        for program, external in session.externals.items():
+            print(f"[External] Program {program} -> {external.name}")
+        if restore_external is not None and connect_external(session, restore_external):
+            switch_active_piano(session, restore_external, cc_pickup, persist_state_fn)
         if session.send_controller_messages:
             sync_sl88_to_active_piano(session)
         elif session.active_piano is not None:
@@ -2843,8 +2847,8 @@ def main() -> None:
         log(f"Session error: {e}")
         raise
     finally:
-        if session.external:
-            session.external.release()
+        for external in session.externals.values():
+            external.release()
         cleanup_session(
             loaded_ids=session.loaded_ids,
             active_connections=session.active_connections,
